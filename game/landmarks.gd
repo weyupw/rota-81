@@ -187,8 +187,7 @@ func courtyard(n: Node3D,width: float,depth: float,z: float) -> void:
 		w.box(n,Vector3(side*(width/4+1.5),3.6,z+depth/2),Vector3(width/2-3,7.2,0.75),stone,true)
 		w.box(n,Vector3(side*width/2,3.6,z),Vector3(0.75,7.2,depth),stone,true)
 	arch(n,Vector3(0,3.8,z+depth/2),2.9,2.8,0.65,1.2,pale)
-	w.cylinder(n,Vector3(0,0.6,z),3.4,1.2,pale)
-	w.cylinder(n,Vector3(0,1.25,z),2.9,0.12,w.solid(Color("426b72"),0.2,0.4))
+	w.model(n,"fountain",Vector3(0,0.16,z))
 
 func selimiye() -> void:
 	var n := root("selimiye",Vector3(70,0,-415),0.72)

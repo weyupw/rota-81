@@ -9,6 +9,7 @@
 | | |
 | --- | --- |
 | ![Old Mosque](docs/eskicami-interior.jpg) | ![Grand Synagogue](docs/sinagog-interior.jpg) |
+| ![Selimiye Mosque](docs/selimiye-v2.jpg) | ![Map of the 81 provinces](docs/turkey-map.jpg) |
 | ![Selimiye dome](docs/selimiye-interior-dome.jpg) | ![Bedesten market](docs/bedesten-interior.jpg) |
 
 **Status:** early, playable prototype, 1 of 81 provinces. The other 80 are planned and not built yet. Buildings are stylised studies, not measured reconstructions ([REALISM.md](REALISM.md)). Game text is currently Turkish only.
@@ -78,6 +79,13 @@ Ses dosyaları lisans belirsizliği nedeniyle depoda yoktur; onlar olmadan rehbe
 | Esc | Menü ve fareyi serbest bırak |
 
 ## Bu sürüm
+
+### 14 Aralık: gökyüzü, arazi, Blender modelleri ve Türkiye haritası
+
+- Sky3D ile hareketli bulutlar ve gerçek güneş konumu geldi. Menüden sabah, öğleden sonra ve akşamüstü seçilebilir. Düşük grafik modu eski sabit gökyüzünü kullanır.
+- Terrain3D ile oyun alanının dışına alçak Trakya tepeleri eklendi. Tepeler temsilîdir, ölçülmüş yükseklik verisi değildir.
+- Ağaçlar, cami galerilerinin sütunları ve avlu şadırvanı Blender ile yeniden modellendi. Modeller `blender --background --factory-startup --python tools/make_models.py` komutuyla yeniden üretilir.
+- Menüye 81 ilin tıklanabilir haritası eklendi. Yalnızca Edirne oynanabilir; diğer illerde bölge ve planlanan ilk tarihî durak görünür.
 
 ### 14 Aralık: iç mekânlar yenilendi
 

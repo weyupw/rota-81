@@ -18,3 +18,8 @@ game/assets/CarConcept*
 # Edge TTS ile üretilen sesler: yeniden dağıtım hakkı belirsiz, depoda yok
 game/assets/narration/*.mp3
 game/assets/narration/*.mp3.import
+graphify-out/
+# Only the desktop libraries of Terrain3D are needed.
+game/addons/terrain_3d/bin/*android*
+game/addons/terrain_3d/bin/*ios*
+game/addons/terrain_3d/bin/*web*

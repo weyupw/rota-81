@@ -14,6 +14,7 @@ var tile: Material
 var cream: Material
 var rail: Material
 var column: Material
+var lamp := 1.0 # Warm lamps compensate for the bluer dynamic sky.
 var room_id := ""
 
 func build(landmarks: RefCounted,n: Node3D,width: float,depth: float,height: float,outer: Material) -> void:
@@ -27,6 +28,7 @@ func build(landmarks: RefCounted,n: Node3D,width: float,depth: float,height: flo
 	tile=wall(3,Color.WHITE)
 	cream=w.solid(Color("b9a781"),0.9)
 	column=marble
+	lamp=1.9 if w.has_dynamic_sky() else 1.0
 	dark=w.solid(Color("282727"),0.8)
 	brass=w.solid(Color("766342"),0.36,0.65)
 	wood=w.solid(Color("49352b"),0.78)
@@ -130,7 +132,7 @@ func lining(n: Node3D,width: float,depth: float,height: float) -> void:
 				light.position=Vector3(0,height-3,0.4)
 				light.rotation_degrees=Vector3(-23,180,0)
 				light.spot_range=width*0.68; light.spot_angle=52
-				light.light_color=Color("e6e4da"); light.light_energy=0.55
+				light.light_color=Color("e6e4da"); light.light_energy=0.55*lamp
 				light.shadow_enabled=false
 	w.box(n,Vector3(0,height/2,-depth/2+0.83),Vector3(width-1.6,height-0.1,0.035),material)
 	if room_id!="sinagog":
@@ -360,9 +362,12 @@ func gallery(n: Node3D,p: Vector3,length: float,height: float,angle: float) -> v
 	var bays := int(length/5)
 	for i in range(bays+1):
 		var x: float=-length/2+i*length/bays
-		w.cylinder(root,Vector3(x,height/2,0),0.22,height,column)
-		w.box(root,Vector3(x,0.15,0),Vector3(0.62,0.3,0.62),marble)
-		w.cylinder(root,Vector3(x,height-1.05,0),0.24,0.42,cream,0.42)
+		if room_id=="sinagog":
+			w.cylinder(root,Vector3(x,height/2,0),0.22,height,column)
+			w.box(root,Vector3(x,0.15,0),Vector3(0.62,0.3,0.62),marble)
+			w.cylinder(root,Vector3(x,height-1.05,0),0.24,0.42,cream,0.42)
+		else:
+			w.model(root,"column",Vector3(x,0,0),Vector3(1.05,(height-0.85)/4.0,1.05))
 	for i in range(bays): striped_arch(root,Vector3(-length/2+(i+0.5)*length/bays,height-1,0),length/bays/2-0.2,0.85,0.24,0.5,red if room_id!="sinagog" else cream,cream)
 	w.box(root,Vector3(0,height+0.1,0.8),Vector3(length,0.25,2.4),cream)
 	w.box(root,Vector3(0,height+0.08,-0.43),Vector3(length,0.42,0.06),painted if room_id!="sinagog" else rail)
@@ -396,7 +401,7 @@ func mihrab(n: Node3D,depth: float) -> void:
 			w.cylinder(n,p+Vector3((i-(count-1)/2.0)*0.36,4.15+row*0.34,0.56-row*0.055),0.05,0.40,cream if (row+i)%2==0 else marble,0.21)
 	striped_arch(n,p+Vector3(0,4.1,0.52),1.2,2.15,0.24,0.3,marble,cream)
 	var glow := OmniLight3D.new(); n.add_child(glow)
-	glow.position=p+Vector3(0,4.6,3.4); glow.omni_range=9; glow.light_energy=0.55
+	glow.position=p+Vector3(0,4.6,3.4); glow.omni_range=9; glow.light_energy=0.55*lamp
 	glow.light_color=Color("ffdfae"); glow.shadow_enabled=false
 
 func minbar(n: Node3D,p: Vector3) -> void:
@@ -430,15 +435,15 @@ func lighting(n: Node3D,width: float,depth: float,height: float) -> void:
 			for z in [-29,-10,10,29]:
 				var lantern := OmniLight3D.new(); n.add_child(lantern)
 				lantern.position=Vector3(side*6,5.0,z); lantern.omni_range=14
-				lantern.light_color=Color("ffd6a0"); lantern.light_energy=0.75; lantern.shadow_enabled=false
+				lantern.light_color=Color("ffd6a0"); lantern.light_energy=0.75*lamp; lantern.shadow_enabled=false
 		return
 	for z in [-depth*0.25,depth*0.25]:
 		var fill := OmniLight3D.new(); n.add_child(fill)
 		fill.position=Vector3(0,5,z); fill.omni_range=maxf(width,depth)*0.43
-		fill.light_color=Color("ffdcab"); fill.light_energy=0.42; fill.shadow_enabled=false
+		fill.light_color=Color("ffdcab"); fill.light_energy=0.42*lamp; fill.shadow_enabled=false
 	var light := OmniLight3D.new(); n.add_child(light)
 	light.position=Vector3(0,height-2,0); light.omni_range=maxf(width,depth)*0.75
-	light.light_color=Color("fff0d8"); light.light_energy=0.42; light.shadow_enabled=true
+	light.light_color=Color("fff0d8"); light.light_energy=0.42*lamp; light.shadow_enabled=true
 
 func market(n: Node3D,width: float,depth: float) -> void:
 	var floor_mat := ShaderMaterial.new(); floor_mat.shader=preload("res://heritage_carpet.gdshader")
@@ -560,5 +565,5 @@ func ark(n: Node3D,z: float,gold: Material) -> void:
 	w.box(n,Vector3(0,6.35,z+0.6),Vector3(2.0,0.6,0.4),marble)
 	disc(n,Vector3(0,6.5,z+0.86),0.26,0.06,gold)
 	var glow := OmniLight3D.new(); n.add_child(glow)
-	glow.position=Vector3(0,6.0,z+4.5); glow.omni_range=10; glow.light_energy=0.6
+	glow.position=Vector3(0,6.0,z+4.5); glow.omni_range=10; glow.light_energy=0.6*lamp
 	glow.light_color=Color("ffe0b4"); glow.shadow_enabled=false

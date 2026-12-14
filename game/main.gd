@@ -4,6 +4,7 @@ const WorldScript = preload("res://world.gd")
 const ToggScript = preload("res://togg.gd")
 const NavigationScript = preload("res://navigation.gd")
 const MapScript = preload("res://district_map.gd")
+const TurkeyMap = preload("res://turkey_map.gd")
 const HeritageGuide = preload("res://heritage_guide.gd")
 var guide: Node
 var togg: Node3D
@@ -84,7 +85,7 @@ func _ready() -> void:
 	camera.current = true
 	camera.fov = 78
 	camera.near = 0.07
-	camera.far = 900
+	camera.far = 3500
 	guide=HeritageGuide.new()
 	add_child(guide)
 	guide.setup(self)
@@ -528,9 +529,14 @@ func show_menu() -> void:
 	add_label("W A S D · hareket     Fare · etrafa bak\nShift · koş     Boşluk · zıpla / araçta fren\nE · araca bin, in veya panoyu oku\nV · kamera değiştir     L · farlar     M · harita\nR · başlangıca dön     Esc · menü",17)
 	add_button("Sokağa çık",resume).grab_focus()
 	add_button("Harita ve 16 durak",show_map)
+	add_button("Türkiye haritası · 81 il",show_turkey_map)
 	add_button("Gezi defterim",show_journal)
 	add_button("Gerçek yapı fotoğrafları ve sesli rehber",show_heritage_library)
 	add_button("Tarih anlatımı: "+("açık" if guide.enabled else "kapalı"),func(): guide.enabled=not guide.enabled; show_menu())
+	if world.sky3d!=null:
+		add_button("Günün saati: "+day_label(),func():
+			world.set_hour(DAY_HOURS[(DAY_HOURS.find(world.hour)+1)%DAY_HOURS.size()])
+			show_menu())
 	add_button("Ses: "+("açık" if audio_enabled else "kapalı"),func(): audio_enabled=not audio_enabled; show_menu())
 	add_button("Kaynaklar ve kullanılan modeller",show_credits)
 	add_button("Kaydet ve çık",func(): save_progress(); get_tree().quit())
@@ -554,7 +560,7 @@ func resume() -> void:
 
 func show_credits() -> void:
 	clear_panel("Kaynaklar")
-	add_label("Godot Engine (MIT).\nYol, duvar dokuları ve gökyüzü: Poly Haven (CC0).\nTogg T10X: resmî katalogdan boyut ve dış görünüm referansıyla bu oyun için oluşturulan özgün model; üretici CAD verisi değildir.\nTarihî yapılar: Kültür Portalı, Edirne Valiliği, ilgili kurumların mimari açıklamaları ve fotoğraflarına dayanan özgün modeller. Ölçülmüş rölöve veya fotogrametri değildir.\nHer durağın kaynak adresi gezi defterinde bulunur. Model ayrıntıları: ARCHITECTURE.md.",17)
+	add_label("Godot Engine (MIT).\nYol, duvar dokuları ve gökyüzü: Poly Haven (CC0).\nArazi ve hareketli gökyüzü: Terrain3D ve Sky3D (MIT); Samanyolu görüntüsü ESO/S. Brunier (CC BY 4.0).\nTürkiye haritası: © OpenStreetMap katkıcıları, Cihad Turhan (ODbL).\nTogg T10X: resmî katalogdan boyut ve dış görünüm referansıyla bu oyun için oluşturulan özgün model; üretici CAD verisi değildir.\nTarihî yapılar: Kültür Portalı, Edirne Valiliği, ilgili kurumların mimari açıklamaları ve fotoğraflarına dayanan özgün modeller. Ölçülmüş rölöve veya fotogrametri değildir.\nHer durağın kaynak adresi gezi defterinde bulunur. Model ayrıntıları: ARCHITECTURE.md.",17)
 	add_button("Menüye dön",show_menu)
 
 func topic_text(index: int) -> String:
@@ -764,6 +770,26 @@ func choose_next_destination() -> void:
 func refresh_route() -> void:
 	if navigator==null: return
 	route_points=navigator.route(car.position if driving else player.position,world.stops[destination].position)
+
+const DAY_HOURS := [9.0,15.0,18.5]
+
+func day_label() -> String:
+	return ["sabah","öğleden sonra","akşamüstü"][maxi(DAY_HOURS.find(world.hour),0)]
+
+func show_turkey_map() -> void:
+	clear_panel("Türkiye · 81 il")
+	var map := TurkeyMap.new()
+	map.custom_minimum_size=Vector2(570,270)
+	panel_content.add_child(map)
+	var title := add_label("Bir ile tıkla.",22)
+	var detail := add_label("Yeşil il oynanabilir. Diğer iller yol haritasında, henüz yapılmadı.",16)
+	map.selected.connect(func(province: Dictionary):
+		title.text="%s  ·  %s Bölgesi"%[province.name,province.region]
+		if province.name=="Edirne": detail.text="Oynanabilir. Keşif: %d / 16 durak."%learned.size()
+		else: detail.text="Henüz yapılmadı. Planlanan ilk tarihî durak: "+province.landmark+".")
+	add_button("Edirne durakları",show_map)
+	add_button("Menüye dön",show_menu)
+	add_button("Sokağa dön",resume)
 
 func show_map() -> void:
 	clear_panel("Edirne · Harita ve duraklar")
@@ -990,6 +1016,7 @@ func run_tests() -> void:
 	check(roundtrip.money==180,"Save contents survive roundtrip")
 	await test_interiors()
 	test_heritage_guide()
+	test_turkey_map()
 	print("ROTA81 V2 TESTS: ","PASSED" if test_failures==0 else "FAILED", " · failures=",test_failures)
 	get_tree().quit(0 if test_failures==0 else 1)
 
@@ -1053,6 +1080,20 @@ func test_interiors() -> void:
 		var ray := PhysicsRayQueryParameters3D.create(node.to_global(Vector3(0,1,0)),node.to_global(Vector3(room.width,1,0)),1,[player.get_rid(),car.get_rid()])
 		check(not get_world_3d().direct_space_state.intersect_ray(ray).is_empty(),"Interior walls remain solid: "+room.id)
 
+func test_turkey_map() -> void:
+	show_turkey_map()
+	var map: Control
+	for child in panel_content.get_children():
+		if child is TurkeyMap: map=child
+	check(map.provinces.size()==81,"Turkey map has 81 provinces")
+	map.size=Vector2(570,270)
+	var picked := 0
+	for province in map.provinces:
+		check(not province.triangles.is_empty(),"Province can be drawn: "+province.name)
+		if map.province_at(map.projected(province.center))==province: picked+=1
+	check(picked==81,"Every province can be clicked (%d)"%picked)
+	check(world.tree_spots[0].size()+world.tree_spots[1].size()>60,"Blender trees are planted")
+
 func capture_scene() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://").path_join("../work"))
 	paused=true
@@ -1076,6 +1117,8 @@ func capture_scene() -> void:
 		["selimiye-interior-qibla",Vector3(68,2.2,-424),Vector3(69,3.4,-435)],
 		["bayezid-interior-qibla",Vector3(-211.5,2.0,-425),Vector3(-211.5,3.0,-433)],
 		["sinagog-interior-ark",Vector3(-210,2.4,-8),Vector3(-210,5.2,-21)],
+		["fountain",Vector3(66,2.6,-371),Vector3(70,1.2,-379)],
+		["park",Vector3(29,1.7,-58),Vector3(34,3.2,-38)],
 		["togg-front",Vector3(-7.4,2.6,32.7),CAR_START+Vector3(0,0.8,0)],
 		["togg-rear",Vector3(0.8,2.5,44.4),CAR_START+Vector3(0,0.8,0)],
 		["street-v2",Vector3(-5.8,2.0,42),Vector3(0,2,-20)],
@@ -1106,6 +1149,10 @@ func capture_scene() -> void:
 	for i in range(5): await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("res://../work/map-v2"+suffix+".png")
+	show_turkey_map()
+	for i in range(5): await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("res://../work/turkey-map"+suffix+".png")
 	show_menu()
 	for i in range(5): await get_tree().process_frame
 	await RenderingServer.frame_post_draw

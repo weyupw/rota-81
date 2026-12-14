@@ -8,6 +8,10 @@ var mats: Dictionary = {}
 var stops: Array[Dictionary] = []
 var static_count: int = 0
 var material_cache: Dictionary = {}
+var model_cache: Dictionary = {}
+var tree_spots: Array = [[],[]]
+var sky3d: Node
+var hour := 15.0
 
 func solid(color: Color, rough: float = 0.8, metal: float = 0.0) -> StandardMaterial3D:
 	var key := "solid:"+color.to_html()+":"+str(rough)+":"+str(metal)
@@ -93,7 +97,6 @@ func _ready() -> void:
 	mats.glass = solid(Color("1e3542"),0.17,0.65)
 	mats.wood = solid(Color("594333"))
 	mats.leaf = solid(Color("4c5d2f"))
-	build_environment()
 	build_roads()
 	build_district()
 	build_expansion()
@@ -103,6 +106,10 @@ func _ready() -> void:
 	build_stops()
 	build_street_atmosphere()
 	merge_static_geometry()
+	# These bring their own meshes, so they are added after the merge.
+	plant_trees()
+	build_environment()
+	build_hills()
 
 func gather_geometry(node: Node, found: Array[MeshInstance3D]) -> void:
 	if node is MeshInstance3D and node.mesh != null and node.is_visible_in_tree():
@@ -136,7 +143,109 @@ func merge_static_geometry() -> void:
 		add_child(combined)
 	print("District batches: ",found.size()," -> ",groups.size())
 
+func model_mesh(id: String) -> Mesh:
+	# Blender models are exported by tools/make_models.py.
+	if not model_cache.has(id):
+		var scene: Node=load("res://assets/models/"+id+".glb").instantiate()
+		var found: Array[Node]=scene.find_children("*","MeshInstance3D",true,false)
+		model_cache[id]=found[0].mesh
+		scene.free()
+	return model_cache[id]
+
+func model(parent: Node3D,id: String,pos: Vector3,size: Vector3=Vector3.ONE) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh=model_mesh(id)
+	parent.add_child(mi)
+	mi.position=pos
+	mi.scale=size
+	return mi
+
+func set_hour(value: float) -> void:
+	hour=value
+	if sky3d!=null: sky3d.current_time=value
+
+func has_dynamic_sky() -> bool:
+	return RenderingServer.get_current_rendering_method()=="forward_plus" and ResourceLoader.exists("res://addons/sky_3d/src/Sky3D.gd")
+
 func build_environment() -> void:
+	if has_dynamic_sky():
+		build_dynamic_sky()
+	else:
+		build_static_sky()
+
+func build_dynamic_sky() -> void:
+	sky3d=load("res://addons/sky_3d/src/Sky3D.gd").new()
+	add_child(sky3d)
+	sky3d.game_time_enabled=false
+	sky3d.tod.utc=3.0
+	sky3d.tod.latitude=deg_to_rad(41.68)
+	sky3d.tod.longitude=deg_to_rad(26.56)
+	sky3d.tod.month=5
+	sky3d.tod.day=20
+	set_hour(hour)
+	sky3d.sun_energy=1.35
+	sky3d.ambient_energy=0.75
+	sky3d.camera_exposure=1.15
+	sky3d.sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sky3d.sun.directional_shadow_max_distance=170
+	var env: Environment=sky3d.environment
+	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
+	env.ssao_enabled=true
+	env.ssao_radius=1.5
+	env.ssao_intensity=1.7
+	env.ssr_enabled=true
+	env.glow_enabled=true
+	get_viewport().screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA
+
+func build_hills() -> void:
+	# Low Thracian ridges beyond the playable area; Edirne itself is a river plain.
+	if not ClassDB.class_exists("Terrain3D"): return
+	var terrain: Node=ClassDB.instantiate("Terrain3D")
+	add_child(terrain)
+	terrain.collision.mode=0
+	var noise := FastNoiseLite.new()
+	noise.seed=22
+	noise.frequency=0.0028
+	var n := 512
+	var step := 4.0
+	var heights := Image.create_empty(n,n,false,Image.FORMAT_RF)
+	var tint := Image.create_empty(n,n,false,Image.FORMAT_RGBA8)
+	for x in n:
+		for y in n:
+			var p := Vector2(x-n/2.0,y-n/2.0)*step
+			var d: float=maxf(absf(p.x)-322,absf(p.y+5)-562)
+			var river: bool=absf(p.y-220)<32 or absf(p.y-340)<52
+			var bank: float=smoothstep(0,120,minf(absf(p.y-220)-30,absf(p.y-340)-50))
+			var h := -14.0
+			if d>0: h=-0.7+smoothstep(20,330,d)*(15+17*noise.get_noise_2d(p.x,p.y))*bank
+			if d>0 and river: h=-1.6
+			heights.set_pixel(x,y,Color(h,0,0,1))
+			var field: float=noise.get_noise_2d(p.x*5,p.y*5)
+			var color := Color(0.19,0.26,0.10).lerp(Color(0.36,0.33,0.16),clampf(field+0.45,0,1))
+			tint.set_pixel(x,y,Color(0.12,0.21,0.24) if river else color)
+	terrain.vertex_spacing=step
+	terrain.data.import_images([heights,null,tint],Vector3(-n,0,-n)*step/2,0.0,1.0)
+	terrain.material.show_colormap=true
+	terrain.material.world_background=0
+	# Plain fields carry the horizon beyond the detailed terrain.
+	var fields: StandardMaterial3D=solid(Color(0.27,0.31,0.14),1.0).duplicate()
+	fields.metallic_specular=0.0 # No sky glare at grazing angles.
+	for side in [-1,1]:
+		box(self,Vector3(side*2500,-1.5,0),Vector3(3000,1,8000),fields)
+		box(self,Vector3(0,-1.5,side*2500),Vector3(2100,1,3000),fields)
+
+func plant_trees() -> void:
+	for i in range(2):
+		var many := MultiMesh.new()
+		many.transform_format=MultiMesh.TRANSFORM_3D
+		many.mesh=model_mesh(["tree_a","tree_b"][i])
+		many.instance_count=tree_spots[i].size()
+		for k in range(tree_spots[i].size()): many.set_instance_transform(k,tree_spots[i][k])
+		var node := MultiMeshInstance3D.new()
+		node.multimesh=many
+		add_child(node)
+
+func build_static_sky() -> void:
 	var environment := WorldEnvironment.new()
 	var env := Environment.new()
 	var sky := Sky.new()
@@ -314,18 +423,10 @@ func build_district() -> void:
 				cylinder(self,Vector3(-9.1+dx,0.45,z+dz),0.025,0.4,mats.metal)
 
 func tree(pos: Vector3, variant: int) -> void:
-	cylinder(self,pos+Vector3(0,2.2,0),0.18,4.4,mats.wood,0.1)
-	for i in range(5):
-		var mesh := SphereMesh.new()
-		mesh.radius = 1.5+(i%2)*0.3
-		mesh.height = 3.3
-		mesh.radial_segments = 12
-		mesh.rings = 8
-		var mi := MeshInstance3D.new()
-		mi.mesh = mesh
-		mi.material_override = solid(Color(0.21+0.025*(variant%3),0.28+0.02*i,0.1))
-		add_child(mi)
-		mi.position = pos+Vector3(sin(i*2.4)*1.1,4.7+(i%2)*0.6,cos(i*2.4)*1.1)
+	# Vary turn and size from the position so every run looks the same.
+	var turn: float=fposmod(pos.x*1.7+pos.z*2.3,TAU)
+	var size: float=0.88+0.26*fposmod(pos.x*0.37+pos.z*0.61,1.0)
+	tree_spots[absi(variant)%2].append(Transform3D(Basis(Vector3.UP,turn).scaled(Vector3.ONE*size),pos))
 
 func bench(pos: Vector3, angle: float) -> void:
 	var root := Node3D.new()

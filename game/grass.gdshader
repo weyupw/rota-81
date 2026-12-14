@@ -6,5 +6,8 @@ void vertex() { p=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; }
 void fragment() {
  float n=noise(p.xz*0.32)*0.55+noise(p.xz*2.8)*0.3+noise(p.xz*34.0)*0.15;
  ALBEDO=mix(vec3(0.025,0.055,0.012),vec3(0.085,0.13,0.035),n);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+ ALBEDO*=vec3(2.6,2.9,2.4); // This renderer shows the same values much darker.
+#endif
  ROUGHNESS=1.0;
 }
