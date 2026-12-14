@@ -11,6 +11,10 @@
 
 **Status:** early, playable prototype. Edirne is playable; the other 80 provinces are the long-term goal and are not built yet. Buildings are stylised studies, not measured reconstructions ([REALISM.md](REALISM.md)). Game text is currently Turkish only.
 
+### Why this project
+
+Rota 81 is meant to let anyone walk through Turkish heritage sites for free, learn their history in place and compare each hall with real, credited photographs. The whole project is open so that the building generators, shaders and guided-tour system can be reused for other cities.
+
 ### Run it
 
 1. Download [Godot 4.7.2](https://godotengine.org/download) (standard version).
@@ -27,7 +31,16 @@ Run the tests: `godot --headless --path game -- --self-test`
 - Add a second city, then grow province by province
 - English game text and a freely licensed voice-over
 
-Corrections about the buildings and their history are especially welcome; please include a source. The project is developed with the help of AI coding tools (Codex and Claude).
+### Maintenance
+
+Maintained by [@weyupw](https://github.com/weyupw). The project was first published in December 2026 and is at an early stage. I plan to work on it regularly and publish progress here, following the roadmap above. It is developed with the help of AI coding tools, mainly Codex, with Claude used for the December 2026 interior update.
+
+### Contributing
+
+- **History or architecture corrections:** open an issue with the building name, what is wrong and a source.
+- **Bugs:** open an issue with your graphics card, the graphics mode and the steps to reproduce.
+- **Code:** read [ARCHITECTURE.md](ARCHITECTURE.md) first, keep pull requests small and run the self-test before sending them.
+- **Photos and other assets:** only files with a clear open license, credited in `CREDITS.md`.
 
 **License:** code is [MIT](LICENSE); photographs and textures keep their own licenses ([THIRD_PARTY.md](THIRD_PARTY.md)).
 
