@@ -1,0 +1,18 @@
+# Third-party assets / Üçüncü taraf içerikler
+
+The MIT license covers the code only. These files keep their own licenses.
+
+| Files | Source | License |
+| --- | --- | --- |
+| `game/assets/heritage/*.jpg` | 36 Wikimedia Commons photographs, credited one by one in [CREDITS.md](game/assets/heritage/CREDITS.md) | Mostly CC BY-SA 4.0; also CC BY-SA 2.0/2.5, CC BY 2.0 and CC0 |
+| `game/assets/asphalt_02*`, `brick_wall_001*`, `concrete_layers_02*`, `sky.hdr` | Poly Haven, see [sources.json](game/assets/sources.json) | CC0 |
+| Godot Engine (downloaded separately) | https://godotengine.org | MIT |
+
+Screenshots in `docs/` that show the Selimiye dome or window and the Bayezid II dome contain parts of the CC BY-SA 4.0 photographs `selimiye-dome-1.jpg`, `selimiye-inside-1.jpg` (Dosseman) and `bayezid-inside-4.jpg` (Dosseman). Those screenshots are shared under CC BY-SA 4.0.
+
+Not included in this repository:
+
+- Voice-over files. They were generated with an online text-to-speech service whose redistribution terms are unclear. Without them the guided tours run as timed subtitles.
+- The old CarConcept model, which the game no longer uses. It is still listed in `sources.json` as a historical record.
+
+Togg and T10X are trademarks of their owner. The in-game car was modelled from public images for this project. The project is not affiliated with or endorsed by Togg.

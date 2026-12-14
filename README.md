@@ -1,6 +1,45 @@
-# Rota 81 — Edirne yolculuğu
+# Rota 81
 
-Masaüstündeki **Rota 81** kısayoluna veya bu klasördeki `Rota81-Oyna.cmd` dosyasına çift tıkla. Menüde **Sokağa çık** seçeneğini kullan. Oyun açıksa güncellemeyi görmek için kapatıp yeniden aç. Grafik sorunu yaşarsan `Rota81-Dusuk-Grafik.cmd` ile daha hafif görüntü modunu aç.
+**An open-source 3D game for exploring Turkey's cultural heritage, starting with the city of Edirne.** Walk or drive between 16 stops, step inside six historic buildings, follow subtitled tours in Turkish, compare the halls with 36 real photographs and pass a quiz based on what you visited. Built with Godot 4.7 and GDScript; nearly all geometry is generated in code.
+
+![Selimiye Mosque interior](docs/selimiye-interior.jpg)
+
+| | |
+| --- | --- |
+| ![Old Mosque](docs/eskicami-interior.jpg) | ![Grand Synagogue](docs/sinagog-interior.jpg) |
+| ![Selimiye dome](docs/selimiye-interior-dome.jpg) | ![Bedesten market](docs/bedesten-interior.jpg) |
+
+**Status:** early, playable prototype. Edirne is playable; the other 80 provinces are the long-term goal and are not built yet. Buildings are stylised studies, not measured reconstructions ([REALISM.md](REALISM.md)). Game text is currently Turkish only.
+
+### Run it
+
+1. Download [Godot 4.7.2](https://godotengine.org/download) (standard version).
+2. Clone this repository, import `game/project.godot` in Godot and press F5. The first import takes a little while.
+
+On Windows you can instead put `Godot_v4.7.2-stable_win64.exe` in a `runtime/` folder, import the project once, and then use `Rota81-Oyna.cmd`.
+
+Run the tests: `godot --headless --path game -- --self-test`
+
+### Roadmap
+
+- Finish Edirne: hospital wing of the Bayezid II complex, railway station interior, traffic and pedestrians
+- Move building and stop data out of code so that new cities can be added by contributors
+- Add a second city, then grow province by province
+- English game text and a freely licensed voice-over
+
+Corrections about the buildings and their history are especially welcome; please include a source. The project is developed with the help of AI coding tools (Codex and Claude).
+
+**License:** code is [MIT](LICENSE); photographs and textures keep their own licenses ([THIRD_PARTY.md](THIRD_PARTY.md)).
+
+---
+
+# Türkçe
+
+Rota 81, Türkiye'nin kültürel mirasını gezerek öğreten açık kaynak bir 3B oyun. Şu an Edirne oynanabilir: 16 durak, altı gezilebilir tarihî yapı, sesli/altyazılı rehber ve polis sınavı var. Diğer 80 il uzun vadeli hedeftir, henüz yapılmadı.
+
+Çalıştırmak için [Godot 4.7.2](https://godotengine.org/download) indir, `game/project.godot` dosyasını içe aktar ve F5'e bas. Windows'ta `Godot_v4.7.2-stable_win64.exe` dosyasını `runtime/` klasörüne koyup projeyi bir kez içe aktardıktan sonra `Rota81-Oyna.cmd` de kullanılabilir. Grafik sorunu yaşarsan `Rota81-Dusuk-Grafik.cmd` daha hafif modu açar.
+
+Ses dosyaları lisans belirsizliği nedeniyle depoda yoktur; onlar olmadan rehber zamanlı altyazıyla çalışır.
 
 ## Kontroller
 
@@ -22,6 +61,16 @@ Masaüstündeki **Rota 81** kısayoluna veya bu klasördeki `Rota81-Oyna.cmd` do
 | Esc | Menü ve fareyi serbest bırak |
 
 ## Bu sürüm
+
+### 14 Aralık: iç mekânlar yenilendi
+
+- Altı yapıdaki tek tip gri beton kaplama kaldırıldı. Kesme taş, mermer, kalem işli sıva ve çini yüzeyler her yapının fotoğraf arşivine bakılarak ayrı ayrı seçildi.
+- Camilere saf düzenli halı, kırmızı-krem kemerler, derinlikli mihrap, korkuluklu minber, boyalı kubbeler ve kıble duvarı pencereleri eklendi. Selimiye'ye çini panolar kondu.
+- Büyük Sinagog'a mavi-altın tonoz, gül pencere ve mermer dolap (Aron ha-Kodeş) eklendi. Bedesten'de kumaş yığınları, kaplar ve fener ışığı var.
+- Düzeltilen hatalar: Selimiye'nin içine sarkan dış payandalar, kubbe altındaki gökyüzü boşluğu, yanlış noktaya bağlanan avize zincirleri, Üç Şerefeli kubbesine yansıyan yanlış fotoğraf kesiti ve dışarıdan krem görünen çatılar.
+- Ses dosyaları bulunmadığında rehber artık zamanlı altyazıyla çalışıyor.
+
+Desenler özgün ve temsilîdir; tarihî bezemelerin birebir kopyası değildir.
 
 ### 17 Eylül: sesli rehber ve altı iç mekân
 
@@ -54,7 +103,7 @@ Selimiye, Eski Cami, Üç Şerefeli, II. Bayezid Külliyesi, Adalet Kasrı, Bede
 - Godot 4.7.2, Windows x86_64, resmî indirme: https://godotengine.org/download/windows/ . Windows Authenticode imzası `Valid`, imzalayan Prehensile Tales B.V. Motor MIT lisanslıdır.
 - Poly Haven: asfalt, tuğla, beton ve gökyüzü — CC0. Tam dosya bağlantıları `game/assets/sources.json` içinde. https://polyhaven.com/license
 - Yeni araç geometrisi, Togg'un resmî T10X katalog ve görsellerine referansla bu oyun için oluşturuldu: https://www.togg.com.tr/t10x . Üretici CAD modeli değildir.
-- Önceki Car Concept dosyası ve lisansı `game/assets/CarConcept-README.md` içinde korunur; yeni sürüm bu modeli kullanmaz.
+- Önceki sürümde kullanılan Car Concept modeli artık oyunda ve depoda yoktur.
 - Öğrenme bilgileri önceki Rota 81 Edirne başlangıç setinden aktarılmıştır. Genel kaynak: https://www.kulturportali.gov.tr/turkiye/edirne . Ayrıntılı içerik denetimi tamamlanmış sayılmamalıdır.
 
 ## Geliştirme

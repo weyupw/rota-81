@@ -981,6 +981,8 @@ func run_tests() -> void:
 	check(walked==12 and odometer==34,"Old save preserves distances")
 	apply_progress({"version":2,"completed_ids":["selimiye","meric","selimiye","unknown"],"money":120,"passed":false})
 	check(learned.size()==2 and learned.has(0) and learned.has(11),"Version two loads stable IDs without duplicates")
+	var work_dir := ProjectSettings.globalize_path("res://").path_join("../work")
+	DirAccess.make_dir_recursive_absolute(work_dir)
 	var test_path := "res://../work/test-progress.json"
 	check(write_save({"version":2,"money":120},test_path)==OK,"Atomic save creates file")
 	check(write_save({"version":2,"money":180},test_path)==OK,"Atomic save replaces existing file")
@@ -1000,20 +1002,20 @@ func test_heritage_guide() -> void:
 		for caption in guide.captions:
 			check(caption.start>=previous_end and caption.end>caption.start,"Ordered subtitle timing: "+id)
 			previous_end=caption.end
-		check(previous_end<=guide.speaker.stream.get_length()+0.1,"Subtitles fit audio: "+id)
+		check(previous_end<=guide.narration_length()+0.1,"Subtitles fit audio: "+id)
 		check(not guide.play_location(id),"Automatic narration does not repeat: "+id)
 		check(guide.photos.any(func(item): return item.id==id),"Photo gallery covers: "+id)
 	paused=false
 	guide.manual_pause=false
 	guide.toggle()
 	guide.update_playback_state()
-	check(guide.speaker.stream_paused,"Narration pause works")
+	check(guide.halted,"Narration pause works")
 	guide.toggle()
 	guide.update_playback_state()
-	check(not guide.speaker.stream_paused,"Narration resumes")
+	check(not guide.halted,"Narration resumes")
 	audio_enabled=false
 	guide.update_playback_state()
-	check(guide.speaker.stream_paused,"Global mute pauses narration")
+	check(guide.halted,"Global mute pauses narration")
 	audio_enabled=true
 	guide.open_gallery("selimiye")
 	check(paused and guide.gallery.visible and guide.picture.texture!=null,"Gallery opens with photo and pauses movement")
@@ -1052,6 +1054,7 @@ func test_interiors() -> void:
 		check(not get_world_3d().direct_space_state.intersect_ray(ray).is_empty(),"Interior walls remain solid: "+room.id)
 
 func capture_scene() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://").path_join("../work"))
 	paused=true
 	panel.hide()
 	mini_map.hide()
@@ -1069,6 +1072,10 @@ func capture_scene() -> void:
 		["bayezid-interior",Vector3(-210,1.7,-416),Vector3(-210,4,-430)],
 		["bedesten-interior",Vector3(210,1.7,-237),Vector3(212,4,-280)],
 		["sinagog-interior",Vector3(-210,1.7,16),Vector3(-210,7,-12)],
+		["selimiye-interior-dome",Vector3(70,1.7,-409),Vector3(70.5,20,-416)],
+		["selimiye-interior-qibla",Vector3(68,2.2,-424),Vector3(69,3.4,-435)],
+		["bayezid-interior-qibla",Vector3(-211.5,2.0,-425),Vector3(-211.5,3.0,-433)],
+		["sinagog-interior-ark",Vector3(-210,2.4,-8),Vector3(-210,5.2,-21)],
 		["togg-front",Vector3(-7.4,2.6,32.7),CAR_START+Vector3(0,0.8,0)],
 		["togg-rear",Vector3(0.8,2.5,44.4),CAR_START+Vector3(0,0.8,0)],
 		["street-v2",Vector3(-5.8,2.0,42),Vector3(0,2,-20)],

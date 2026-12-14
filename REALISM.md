@@ -1,4 +1,6 @@
-# Rota 81 — 17 Eylül durum kaydı
+# Rota 81 — doğruluk ve durum kaydı
+
+14 Aralık güncellemesi: iç mekân yüzeyleri `heritage_wall.gdshader`, `heritage_dome.gdshader` ve `heritage_carpet.gdshader` ile üretilir. Renkler ve genel düzen fotoğraflara bakılarak seçildi; çini, halı, kalem işi ve kubbe desenleri özgün ve temsilîdir. Selimiye ile II. Bayezid kubbeleri gerçek fotoğraf kesiti, Eski Cami ve Üç Şerefeli kubbeleri çizilmiş desen kullanır. Aşağısı 17 Eylül kaydıdır.
 
 ## Çalışan özellikler
 

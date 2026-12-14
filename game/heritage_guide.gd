@@ -19,6 +19,8 @@ var heard: Dictionary = {}
 var enabled := true
 var manual_pause := false
 var elapsed := 0.0
+var halted := false
+var silent := false # Subtitle-only tour when the optional voice files are absent.
 var scan_time := 0.0
 var play_count := 0
 var zoom := 1.0
@@ -83,13 +85,13 @@ func location_id(position: Vector3) -> String:
 func play_location(id: String,force: bool=false) -> bool:
 	if not entries.has(id) or (heard.has(id) and not force): return false
 	var path := "res://assets/narration/"+id+".mp3"
-	if not FileAccess.file_exists(path):
-		game.notify("Bu durağın ses kaydı bulunamadı.")
-		return false
-	var stream := AudioStreamMP3.new()
-	stream.data=FileAccess.get_file_as_bytes(path)
-	if stream.get_length()<1.0: return false
+	var stream: AudioStreamMP3
+	if FileAccess.file_exists(path):
+		stream=AudioStreamMP3.new()
+		stream.data=FileAccess.get_file_as_bytes(path)
+		if stream.get_length()<1.0: stream=null
 	speaker.stop()
+	silent=stream==null
 	speaker.stream=stream
 	speaker.stream_paused=false
 	manual_pause=false
@@ -97,9 +99,13 @@ func play_location(id: String,force: bool=false) -> bool:
 	heard[id]=true
 	elapsed=0
 	captions=JSON.parse_string(FileAccess.get_file_as_string("res://assets/narration/"+id+".json"))
-	speaker.play()
+	if not silent: speaker.play()
 	play_count+=1
 	return true
+
+func narration_length() -> float:
+	if not silent and speaker.stream!=null: return speaker.stream.get_length()
+	return 0.0 if captions.is_empty() else float(captions[-1].end)
 
 func toggle() -> void:
 	if active_id!="":
@@ -111,7 +117,8 @@ func toggle() -> void:
 		else: game.notify("Tarihî bir yapıya yaklaş; anlatım otomatik başlar.")
 
 func update_playback_state() -> void:
-	speaker.stream_paused=manual_pause or not enabled or not game.audio_enabled or (game.paused and not gallery.visible)
+	halted=manual_pause or not enabled or not game.audio_enabled or (game.paused and not gallery.visible)
+	speaker.stream_paused=halted
 
 func _process(delta: float) -> void:
 	if game==null or game.camera==null: return
@@ -128,10 +135,16 @@ func _process(delta: float) -> void:
 					var p: Vector3=game.world.stops[index].position
 					if Vector2(game.player.position.x-p.x,game.player.position.z-p.z).length()>170:
 						speaker.stop(); active_id=""
-	if active_id=="" or speaker.stream_paused or not speaker.playing:
+	if active_id=="" or halted or (not silent and not speaker.playing):
 		subtitle_panel.hide()
 		return
-	elapsed=speaker.get_playback_position()
+	if silent:
+		elapsed+=delta
+		if elapsed>narration_length():
+			active_id=""
+			subtitle_panel.hide()
+			return
+	else: elapsed=speaker.get_playback_position()
 	var line := ""
 	for sentence in captions:
 		if elapsed>=sentence.start and elapsed<sentence.end:

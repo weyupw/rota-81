@@ -203,13 +203,12 @@ func selimiye() -> void:
 		window(face,Vector3(0,27.7,0),1.25,3.5)
 	dome(n,Vector3(0,30.5,0),15.64,12.8)
 	for side in [-1,1]:
-		for z in [-18,18]:
-			dome(n,Vector3(side*21,17.4,z),7.5,5.5)
+		for z in [-20,20]:
+			dome(n,Vector3(side*22,17.4,z),7.3,5.5)
 		for z in [-26,26]: minaret(n,Vector3(side*30,0,z),64,3)
 	for i in range(8):
-		var a: float=i*TAU/8
-		var buttress: MeshInstance3D=w.box(n,Vector3(sin(a)*18.5,21,cos(a)*18.5),Vector3(2.7,10,4),stone)
-		buttress.rotation.y=a
+		# Turrets share the bearing of the eight inner piers and stand on the upper drum.
+		var a: float=(i+0.5)*TAU/8
 		w.cylinder(n,Vector3(sin(a)*18.5,28,cos(a)*18.5),1.8,4,stone)
 		dome(n,Vector3(sin(a)*18.5,30,cos(a)*18.5),1.85,2.2)
 	arcade(n,Vector3(0,0,36),5,11.8)
