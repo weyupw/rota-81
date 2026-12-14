@@ -1,6 +1,8 @@
 # Rota 81
 
-**An open-source 3D game for exploring Turkey's cultural heritage, starting with the city of Edirne.** Walk or drive between 16 stops, step inside six historic buildings, follow subtitled tours in Turkish, compare the halls with 36 real photographs and pass a quiz based on what you visited. Built with Godot 4.7 and GDScript; nearly all geometry is generated in code.
+**An open-source 3D game designed to cover all 81 provinces of Turkey.** Travel from province to province, explore historic places on foot or by car, learn their history and culture, and pass a quiz before you move on. The name means "Route 81", one stop for every province.
+
+**Playable now: Edirne, the first province.** It has 16 stops, six historic buildings you can enter, subtitled tours in Turkish, 36 real photographs to compare with the halls and a quiz based on what you visited. Built with Godot 4.7 and GDScript; nearly all geometry is generated in code.
 
 ![Selimiye Mosque interior](docs/selimiye-interior.jpg)
 
@@ -9,11 +11,11 @@
 | ![Old Mosque](docs/eskicami-interior.jpg) | ![Grand Synagogue](docs/sinagog-interior.jpg) |
 | ![Selimiye dome](docs/selimiye-interior-dome.jpg) | ![Bedesten market](docs/bedesten-interior.jpg) |
 
-**Status:** early, playable prototype. Edirne is playable; the other 80 provinces are the long-term goal and are not built yet. Buildings are stylised studies, not measured reconstructions ([REALISM.md](REALISM.md)). Game text is currently Turkish only.
+**Status:** early, playable prototype, 1 of 81 provinces. The other 80 are planned and not built yet. Buildings are stylised studies, not measured reconstructions ([REALISM.md](REALISM.md)). Game text is currently Turkish only.
 
 ### Why this project
 
-Rota 81 is meant to let anyone walk through Turkish heritage sites for free, learn their history in place and compare each hall with real, credited photographs. The whole project is open so that the building generators, shaders and guided-tour system can be reused for other cities.
+Rota 81 is meant to let anyone walk through Turkish heritage sites for free, learn their history in place and compare each hall with real, credited photographs. The whole project is open so that the building generators, shaders and guided-tour system can be reused for every province, and for cities elsewhere.
 
 ### Run it
 
@@ -27,8 +29,8 @@ Run the tests: `godot --headless --path game -- --self-test`
 ### Roadmap
 
 - Finish Edirne: hospital wing of the Bayezid II complex, railway station interior, traffic and pedestrians
-- Move building and stop data out of code so that new cities can be added by contributors
-- Add a second city, then grow province by province
+- Move building and stop data out of code so that contributors can add their own province
+- Add a second province, then continue until all 81 are playable
 - English game text and a freely licensed voice-over
 
 ### Maintenance
@@ -48,7 +50,9 @@ Maintained by [@weyupw](https://github.com/weyupw). The project was first publis
 
 # Türkçe
 
-Rota 81, Türkiye'nin kültürel mirasını gezerek öğreten açık kaynak bir 3B oyun. Şu an Edirne oynanabilir: 16 durak, altı gezilebilir tarihî yapı, sesli/altyazılı rehber ve polis sınavı var. Diğer 80 il uzun vadeli hedeftir, henüz yapılmadı.
+Rota 81, Türkiye'nin 81 ilinin tamamı için tasarlanan açık kaynak bir 3B oyun. İl il gez, tarihî yerleri yürüyerek ya da arabayla keşfet, tarihini ve kültürünü öğren, sınavı geçip yoluna devam et.
+
+**Şu an oynanabilen ilk il Edirne:** 16 durak, altı gezilebilir tarihî yapı, altyazılı rehber ve polis sınavı var. Diğer 80 il planda, henüz yapılmadı.
 
 Çalıştırmak için [Godot 4.7.2](https://godotengine.org/download) indir, `game/project.godot` dosyasını içe aktar ve F5'e bas. Windows'ta `Godot_v4.7.2-stable_win64.exe` dosyasını `runtime/` klasörüne koyup projeyi bir kez içe aktardıktan sonra `Rota81-Oyna.cmd` de kullanılabilir. Grafik sorunu yaşarsan `Rota81-Dusuk-Grafik.cmd` daha hafif modu açar.
 
