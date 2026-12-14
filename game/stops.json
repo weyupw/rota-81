@@ -1,0 +1,499 @@
+[
+  {
+    "id": "selimiye",
+    "name": "Selimiye Camii",
+    "category": "history",
+    "zone": "Anıtsal merkez",
+    "model": "selimiye",
+    "position": [
+      70,
+      -347
+    ],
+    "intro": "Ufukta dört ince minare. Şimdi Sinan’ın ustalık eserine daha yakından bak.",
+    "facts": [
+      "Selimiye, Mimar Sinan’ın eseridir.",
+      "Dört minarenin her birinde üç şerefe vardır.",
+      "Büyük merkezî kubbe, yapının siluetini belirler. Külliye 2011’de UNESCO Dünya Mirası Listesi’ne alındı."
+    ],
+    "source": "https://www.kulturportali.gov.tr/turkiye/edirne/gezilecekyer/selimiye-camii",
+    "activity": "observe",
+    "clues": [
+      "Merkezî kubbe",
+      "Üç şerefeli minare",
+      "Revaklı avlu"
+    ],
+    "question": "Selimiye Camii’nin mimarı kimdir?",
+    "answer": "Mimar Sinan",
+    "wrong": [
+      "Mimar Kemalettin",
+      "Mimar Hayreddin",
+      "Konyalı Hacı Alaeddin"
+    ]
+  },
+  {
+    "id": "eskicami",
+    "name": "Eski Cami",
+    "category": "history",
+    "zone": "Anıtsal merkez",
+    "model": "old",
+    "position": [
+      70,
+      -104
+    ],
+    "intro": "Selimiye’nin tek büyük kubbesinden sonra gözünü çatıya çevir: burada başka bir düzen var.",
+    "facts": [
+      "Eski Cami’nin üzerini dokuz kubbe örter.",
+      "Yapı 1414 yılında tamamlandı.",
+      "Kare planı ve çok kubbeli örtüsü erken Osmanlı mimarisinin özelliklerini gösterir."
+    ],
+    "source": "https://www.kulturportali.gov.tr/turkiye/edirne/gezilecekyer/eski-ulu-cami",
+    "activity": "observe",
+    "clues": [
+      "Dokuz kubbeli örtü",
+      "Taş giriş",
+      "Minare"
+    ],
+    "question": "Eski Cami’nin çatısını kaç kubbe örter?",
+    "answer": "Dokuz",
+    "wrong": [
+      "Bir",
+      "Dört",
+      "On dört"
+    ]
+  },
+  {
+    "id": "ucserefeli",
+    "name": "Üç Şerefeli Cami",
+    "category": "history",
+    "zone": "Anıtsal merkez",
+    "model": "three",
+    "position": [
+      -210,
+      -224
+    ],
+    "intro": "Minareler birbirinin aynısı değil. Renk, yükseklik ve şerefe ayrıntılarını bul.",
+    "facts": [
+      "Cami II. Murat tarafından yaptırıldı.",
+      "Adını üç şerefeli anıtsal minaresinden alır.",
+      "Revaklı avlunun dört köşesinde minareler bulunur; enine gelişen planı mimari bir yeniliktir."
+    ],
+    "source": "https://www.kulturportali.gov.tr/turkiye/edirne/gezilecekyer/uc-serefeli-cami",
+    "activity": "observe",
+    "clues": [
+      "Üç şerefeli minare",
+      "Merkezî kubbe",
+      "Revaklı avlu"
+    ],
+    "question": "Üç Şerefeli Cami adını hangi öğeden alır?",
+    "answer": "Üç şerefeli minaresinden",
+    "wrong": [
+      "Üç avlusundan",
+      "Üç köprüsünden",
+      "Üç kapalı çarşısından"
+    ]
+  },
+  {
+    "id": "bayezid",
+    "name": "II. Bayezid Külliyesi",
+    "category": "history",
+    "zone": "Tunca & Sarayiçi",
+    "model": "hospital",
+    "position": [
+      -210,
+      -349
+    ],
+    "intro": "Bir camiden çok daha fazlası: öğrenme, yardım ve sağlık aynı yapı topluluğunda buluşuyor.",
+    "facts": [
+      "Külliye Tunca Nehri kıyısındadır.",
+      "Cami, tıp medresesi, imaret ve darüşşifa gibi farklı işlevli bölümleri vardır.",
+      "Darüşşifada müzik ve su sesinden yararlanıldığı anlatılır. Bu, tarihî bir uygulama bilgisidir."
+    ],
+    "source": "https://www.kulturportali.gov.tr/turkiye/edirne/gezilecekyer/iibeyazid-kulliyesi-saglik-muzesi",
+    "activity": "memory",
+    "clues": [
+      "Darüşşifa|Hastane",
+      "Medrese|Eğitim",
+      "İmaret|Yemek ve yardım"
+    ],
+    "question": "II. Bayezid Külliyesi’ndeki darüşşifa hangi işleve sahipti?",
+    "answer": "Hastane",
+    "wrong": [
+      "Tren istasyonu",
+      "Kapalı çarşı",
+      "Güreş alanı"
+    ]
+  },
+  {
+    "id": "adalet",
+    "name": "Adalet Kasrı",
+    "category": "history",
+    "zone": "Tunca & Sarayiçi",
+    "model": "justice",
+    "position": [
+      -70,
+      -349
+    ],
+    "intro": "Sarayın izlerini arıyoruz. Bu yüksek, kare planlı kuleyi yakından incele.",
+    "facts": [
+      "Adalet Kasrı, Edirne Yeni Saray alanındaki tarihî yapılardan biridir.",
+      "Kare planlı, yüksek bir kule görünümündedir.",
+      "Alt ve üst katlardaki pencere düzenleri farklıdır."
+    ],
+    "source": "https://www.kulturportali.gov.tr/turkiye/edirne/kulturenvanteri/adalet-kasri",
+    "activity": "observe",
+    "clues": [
+      "Yüksek kare kule",
+      "Üst kat pencereleri",
+      "Sivri örtü"
+    ],
+    "question": "Adalet Kasrı hangi tarihî alanla ilişkilidir?",
+    "answer": "Edirne Yeni Sarayı",
+    "wrong": [
+      "Karaağaç Garı",
+      "Efes Antik Kenti",
+      "Topkapı Sarayı"
+    ]
+  },
+  {
+    "id": "kirkpinar",
+    "name": "Sarayiçi & Kırkpınar",
+    "category": "culture",
+    "zone": "Tunca & Sarayiçi",
+    "model": "arena",
+    "position": [
+      70,
+      -479
+    ],
+    "intro": "Davulun sesini takip et. Er meydanında seyirci ol, ritmi hatırla ve geleneği öğren.",
+    "facts": [
+      "Kırkpınar, Edirne’nin yağlı güreş geleneğidir.",
+      "Güreşçilere pehlivan denir.",
+      "Davul ve zurna bu geleneğe eşlik eden çalgılardır."
+    ],
+    "source": "https://www.kulturportali.gov.tr/turkiye/edirne/kulturatlasi/tarihi-kirkpinar-yagli-guresleri",
+    "activity": "rhythm",
+    "clues": [
+      "DAVUL",
+      "ZURNA",
+      "DAVUL",
+      "DAVUL",
+      "ZURNA"
+    ],
+    "question": "Kırkpınar hangi spor geleneğiyle tanınır?",
+    "answer": "Yağlı güreş",
+    "wrong": [
+      "Okçuluk",
+      "Atlı cirit",
+      "Kürek"
+    ]
+  },
+  {
+    "id": "bedesten",
+    "name": "Edirne Bedesteni",
+    "category": "history",
+    "zone": "Çarşılar",
+    "model": "bedesten",
+    "position": [
+      210,
+      -224
+    ],
+    "intro": "Kubbe saymayı sevdiysen bu çarşının çatısında yeni bir desen seni bekliyor.",
+    "facts": [
+      "Bedesten, Edirne’nin tarihî ticaret yapılarındandır.",
+      "Üst örtüsünde on dört kubbe bulunur.",
+      "Kapalı çarşı düzeninde dükkânlar bir arada yer alır."
+    ],
+    "source": "https://www.kulturportali.gov.tr/turkiye/edirne/kulturenvanteri/bedesten-carsisi",
+    "activity": "observe",
+    "clues": [
+      "On dört kubbe",
+      "Çarşı girişi",
+      "Taş cephe"
+    ],
+    "question": "Edirne Bedesteni’nin üst örtüsünde kaç kubbe vardır?",
+    "answer": "On dört",
+    "wrong": [
+      "Dokuz",
+      "Dört",
+      "Bir"
+    ]
+  },
+  {
+    "id": "alipasa",
+    "name": "Ali Paşa Çarşısı",
+    "category": "history",
+    "zone": "Çarşılar",
+    "model": "bazaar",
+    "position": [
+      210,
+      -104
+    ],
+    "intro": "Dükkânlar boyunca bir gezinti. Mimari sadece anıt değil, gündelik hayatın da bir parçası.",
+    "facts": [
+      "Ali Paşa Çarşısı, Mimar Sinan’ın Edirne’deki eserlerindendir.",
+      "Kapalı çarşı, yan yana dükkânlardan oluşan tarihî bir alışveriş mekânıdır."
+    ],
+    "source": "https://www.trthaber.com/haber/kultur-sanat/mimar-sinan-mirasi-edirne-alipasa-carsisi-bugun-de-alisverisin-merkezi-384382.html",
+    "activity": "memory",
+    "clues": [
+      "Ali Paşa|Çarşı",
+      "Sinan|Mimar",
+      "Dükkân|Alışveriş"
+    ],
+    "question": "Ali Paşa Çarşısı nasıl bir yapıdır?",
+    "answer": "Kapalı çarşı",
+    "wrong": [
+      "Darüşşifa",
+      "Demiryolu garı",
+      "Savunma kulesi"
+    ]
+  },
+  {
+    "id": "rustem",
+    "name": "Rüstem Paşa Kervansarayı",
+    "category": "history",
+    "zone": "Çarşılar",
+    "model": "caravan",
+    "position": [
+      210,
+      50
+    ],
+    "intro": "Kervanların mola verdiği yerde bir zaman yolculuğu. Avluyu ve iki katlı galerileri bul.",
+    "facts": [
+      "Kervansarayın büyük avlulu bölümünü Mimar Sinan yaptı.",
+      "Yapıda taş ve tuğla birlikte kullanıldı.",
+      "İki katlı galeriler avluyu çevreler; tarihî işlevi yolcuları ve ticareti ağırlamaktır."
+    ],
+    "source": "https://islamansiklopedisi.org.tr/rustem-pasa-kervansarayi",
+    "activity": "observe",
+    "clues": [
+      "Açık avlu",
+      "İki katlı galeri",
+      "Taş ve tuğla cephe"
+    ],
+    "question": "Rüstem Paşa Kervansarayı’nda hangi iki malzeme birlikte kullanılır?",
+    "answer": "Taş ve tuğla",
+    "wrong": [
+      "Cam ve plastik",
+      "Buz ve ahşap",
+      "Çelik ve kauçuk"
+    ]
+  },
+  {
+    "id": "sinagog",
+    "name": "Edirne Büyük Sinagogu",
+    "category": "history",
+    "zone": "Kaleiçi",
+    "model": "synagogue",
+    "position": [
+      -210,
+      50
+    ],
+    "intro": "Edirne’nin farklı kültürlerini keşfet. Bu durakta büyük kemerli pencereler ve renkli cephe var.",
+    "facts": [
+      "Büyük Sinagog, Edirne’nin Yahudi kültürel mirasının bir parçasıdır.",
+      "1905 yangınında kaybolan sinagogların ardından inşa edildi ve 1907’de ibadete açıldı.",
+      "Kaleiçi’nde bulunur."
+    ],
+    "source": "https://www.kulturportali.gov.tr/turkiye/edirne/gezilecekyer/sinagog",
+    "activity": "observe",
+    "clues": [
+      "Kemerli büyük pencere",
+      "Merkezî giriş",
+      "Yan kule"
+    ],
+    "question": "Büyük Sinagog hangi kültürel mirasın parçasıdır?",
+    "answer": "Yahudi kültürel mirası",
+    "wrong": [
+      "Hitit saray geleneği",
+      "Roma tiyatroları",
+      "Selçuklu kervan yolları"
+    ]
+  },
+  {
+    "id": "tunca",
+    "name": "Tunca Köprüsü",
+    "category": "nature",
+    "zone": "Nehirler",
+    "model": "tunca",
+    "position": [
+      8,
+      183
+    ],
+    "intro": "Şehirden Karaağaç’a doğru köprülerin izini sür. İki nehrin adını karıştırma.",
+    "facts": [
+      "Tunca Köprüsü’nün diğer adı Ekmekçizade Ahmet Paşa Köprüsü’dür.",
+      "Tunca Nehri üzerinde yer alır.",
+      "Edirne’nin Meriç ve Tunca gibi akarsuları şehrin coğrafyasını şekillendirir."
+    ],
+    "source": "https://kulturportali.gov.tr/turkiye/edirne/gezilecekyer/ekmekcizade-ahmet-pasa-tunca-koprusu",
+    "activity": "memory",
+    "clues": [
+      "Tunca Köprüsü|Tunca Nehri",
+      "Diğer adı|Ekmekçizade Ahmet Paşa",
+      "Taş kemer|Köprü yapısı"
+    ],
+    "question": "Tunca Köprüsü’nün diğer adı nedir?",
+    "answer": "Ekmekçizade Ahmet Paşa Köprüsü",
+    "wrong": [
+      "Celsus Köprüsü",
+      "Justinianus Köprüsü",
+      "Malabadi Köprüsü"
+    ]
+  },
+  {
+    "id": "meric",
+    "name": "Meriç Köprüsü",
+    "category": "nature",
+    "zone": "Nehirler",
+    "model": "meric",
+    "position": [
+      8,
+      283
+    ],
+    "intro": "Suya yansıyan taş kemerler, ortada küçük bir seyir köşkü. Köprünün ayrıntılarını yakala.",
+    "facts": [
+      "Meriç Köprüsü, Edirne–Karaağaç yolu üzerinde Meriç Nehri’ni aşar.",
+      "On iki kemerli bir taş köprüdür.",
+      "Edirne, Türkiye’nin Avrupa kesimindeki Trakya’da bulunur; plaka kodu 22’dir."
+    ],
+    "source": "https://www.edirne.com.tr/en/place/meric-bridge/50",
+    "activity": "observe",
+    "clues": [
+      "Taş kemerler",
+      "Orta seyir köşkü",
+      "Nehir"
+    ],
+    "question": "Meriç Köprüsü hangi nehrin üzerindedir?",
+    "answer": "Meriç",
+    "wrong": [
+      "Seyhan",
+      "Dicle",
+      "Kızılırmak"
+    ]
+  },
+  {
+    "id": "karaagac",
+    "name": "Karaağaç Tren Garı",
+    "category": "history",
+    "zone": "Karaağaç",
+    "model": "station",
+    "position": [
+      -130,
+      424
+    ],
+    "intro": "Raylar, uzun bir cephe ve simetrik kuleler. Edirne’nin demiryolu hikâyesine hoş geldin.",
+    "facts": [
+      "Karaağaç Tren Garı’nı Mimar Kemalettin Bey tasarladı.",
+      "Uzun, dikdörtgen planlı gar binası İstanbul–Avrupa demiryolu bağlantısının parçalarındandı.",
+      "Karaağaç semtinde bulunur."
+    ],
+    "source": "https://www.kulturportali.gov.tr/turkiye/edirne/gezilecekyer/karaagac-tren-gari",
+    "activity": "observe",
+    "clues": [
+      "Simetrik kuleler",
+      "Uzun gar cephesi",
+      "Demiryolu"
+    ],
+    "question": "Karaağaç Tren Garı’nı kim tasarladı?",
+    "answer": "Mimar Kemalettin Bey",
+    "wrong": [
+      "Mimar Sinan",
+      "Mimar Hayreddin",
+      "Konyalı Hacı Alaeddin"
+    ]
+  },
+  {
+    "id": "ciger",
+    "name": "Tava Ciğeri Durağı",
+    "category": "food",
+    "zone": "Yerel sofra",
+    "model": "liver",
+    "position": [
+      -9,
+      -5
+    ],
+    "intro": "Ustanın tezgâhına geç! Bu kısa oyun gerçek bir mutfak eğitimi değil, lezzeti tanıma görevi.",
+    "facts": [
+      "Edirne tava ciğeri ince dilimlenen dana karaciğeriyle hazırlanır.",
+      "Un ve ayçiçek yağı kullanılan yapımın ardından kızartılmış kuru kırmızı biberle servis edilir."
+    ],
+    "source": "https://www.kulturportali.gov.tr/portal/edirne-tava-cigeri",
+    "activity": "sequence",
+    "clues": [
+      "İnce dilimle",
+      "Una bula",
+      "Yağda kızart",
+      "Kuru biberle sun"
+    ],
+    "question": "Edirne tava ciğerinin yanında hangi ürün servis edilir?",
+    "answer": "Kızartılmış kuru kırmızı biber",
+    "wrong": [
+      "Çikolata sosu",
+      "Muz püresi",
+      "Reçel"
+    ]
+  },
+  {
+    "id": "badem",
+    "name": "Badem Ezmesi Atölyesi",
+    "category": "food",
+    "zone": "Yerel sofra",
+    "model": "almond",
+    "position": [
+      -9,
+      28
+    ],
+    "intro": "Tatlı bir mola. Malzemeleri tanı, küçük ezmeleri sırayla hazırlayıp kutuya yerleştir.",
+    "facts": [
+      "Badem ezmesi, Edirne’nin tanınmış tatlılarındandır.",
+      "Temel malzemeleri badem unu ve şekerdir."
+    ],
+    "source": "https://www.kulturportali.gov.tr/turkiye/edirne/neyenir/badem-ezmesi",
+    "activity": "sequence",
+    "clues": [
+      "Badem ununu al",
+      "Şekeri ekle",
+      "Karıştır ve şekillendir",
+      "Kutuyu hazırla"
+    ],
+    "question": "Badem ezmesinin temel malzemeleri hangileridir?",
+    "answer": "Badem unu ve şeker",
+    "wrong": [
+      "Pirinç ve yoğurt",
+      "Ciğer ve un",
+      "Peynir ve biber"
+    ]
+  },
+  {
+    "id": "sabun",
+    "name": "Mis Meyve Sabunu Atölyesi",
+    "category": "culture",
+    "zone": "Yaşayan kültür",
+    "model": "soap",
+    "position": [
+      9,
+      28
+    ],
+    "intro": "Bunlar yenmiyor! Meyve biçimindeki sabunlarla renk ve şekil hafızanı sına.",
+    "facts": [
+      "Edirne mis meyve sabunu, meyve biçiminde hazırlanan kokulu bir el sanatı ürünüdür.",
+      "Elma, limon ve armut gibi gerçek meyvelerin biçim ve renkleri kullanılır.",
+      "Yemek değil, sabundur."
+    ],
+    "source": "https://www.kulturportali.gov.tr/portal/edirne-mis-meyve-sabunu",
+    "activity": "memory",
+    "clues": [
+      "Elma|Kırmızı",
+      "Limon|Sarı",
+      "Armut|Yeşil"
+    ],
+    "question": "Edirne mis meyve sabunu nedir?",
+    "answer": "Meyve biçimli kokulu sabun",
+    "wrong": [
+      "Meyve reçeli",
+      "Bademli tatlı",
+      "İçecek şurubu"
+    ]
+  }
+]

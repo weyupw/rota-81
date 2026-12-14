@@ -1,0 +1,1123 @@
+extends Node3D
+
+const WorldScript = preload("res://world.gd")
+const ToggScript = preload("res://togg.gd")
+const NavigationScript = preload("res://navigation.gd")
+const MapScript = preload("res://district_map.gd")
+const HeritageGuide = preload("res://heritage_guide.gd")
+var guide: Node
+var togg: Node3D
+var navigator: RefCounted
+var destination: int = 0
+var route_points := PackedVector3Array()
+var route_timer: float = 0.0
+var navigation_label: Label
+var mini_map: Control
+var activity_index: int = -1
+var activity_step: int = 0
+var activity_found: Array[String] = []
+var activity_busy: bool = false
+var activity_generation: int = 0
+var legacy_learned: Array = []
+const START := Vector3(-8.0,0.4,43.0)
+const CAR_START := Vector3(-3.4,0.2,38.0)
+const SAVE_FILE := "res://progress.json"
+var world: WorldScript
+var player: CharacterBody3D
+var car: CharacterBody3D
+var car_visual: Node3D
+var avatar: Node3D
+var avatar_limbs: Array[Node3D] = []
+var camera: Camera3D
+var camera_yaw: float = 0.0
+var camera_pitch: float = -0.03
+var third_person: bool = false
+var driving: bool = false
+var car_speed: float = 0.0
+var steering: float = 0.0
+var odometer: float = 0.0
+var walked: float = 0.0
+var paused: bool = true
+var free_look_time: float = 0.0
+var panel: PanelContainer
+var panel_content: VBoxContainer
+var hud: Label
+var prompt: Label
+var stats: Label
+var message: Label
+var nearest: int = -1
+var learned: Array[int] = []
+var money: int = 0
+var passed: bool = false
+var quiz_index: int = 0
+var quiz_score: int = 0
+var learning: Dictionary = {}
+var quiz: Array = []
+var save_timer: float = 0.0
+var save_failed: bool = false
+var note_time: float = 0.0
+var headlights: Array[SpotLight3D] = []
+var engine_audio: AudioStreamPlayer
+var engine_playback: AudioStreamGeneratorPlayback
+var engine_phase: float = 0.0
+var audio_enabled: bool = true
+var self_test: bool = false
+var capture_test: bool = false
+
+func _ready() -> void:
+	self_test = "--self-test" in OS.get_cmdline_user_args()
+	capture_test = "--capture" in OS.get_cmdline_user_args()
+	setup_inputs()
+	learning = JSON.parse_string(FileAccess.get_file_as_string("res://learning.json"))
+	world = WorldScript.new()
+	world.name = "District"
+	add_child(world)
+	create_player()
+	create_car()
+	create_audio()
+	navigator = NavigationScript.new()
+	create_ui()
+	load_progress()
+	choose_next_destination()
+	camera = Camera3D.new()
+	add_child(camera)
+	camera.current = true
+	camera.fov = 78
+	camera.near = 0.07
+	camera.far = 900
+	guide=HeritageGuide.new()
+	add_child(guide)
+	guide.setup(self)
+	update_camera(1.0)
+	if self_test:
+		call_deferred("run_tests")
+	elif capture_test:
+		paused = false
+		panel.hide()
+		call_deferred("capture_scene")
+	else:
+		show_menu()
+
+func setup_inputs() -> void:
+	var bindings := {"forward":[KEY_W,KEY_UP],"backward":[KEY_S,KEY_DOWN],"left":[KEY_A,KEY_LEFT],"right":[KEY_D,KEY_RIGHT],"run":[KEY_SHIFT],"jump":[KEY_SPACE],"interact":[KEY_E],"view":[KEY_V],"recover":[KEY_R],"lights":[KEY_L],"map":[KEY_M]}
+	for action in bindings:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+		for key in bindings[action]:
+			var event := InputEventKey.new()
+			event.physical_keycode = key
+			InputMap.action_add_event(action,event)
+
+func create_player() -> void:
+	player = CharacterBody3D.new()
+	player.name = "Player"
+	player.floor_snap_length = 0.4
+	player.floor_max_angle = deg_to_rad(48)
+	var collision := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.3
+	capsule.height = 1.8
+	collision.shape = capsule
+	collision.position.y = 0.9
+	player.add_child(collision)
+	add_child(player)
+	player.position = START
+	avatar = Node3D.new()
+	player.add_child(avatar)
+	var jacket := world.solid(Color("4d5b56"))
+	var pants := world.solid(Color("242c34"))
+	world.box(avatar,Vector3(0,1.16,0),Vector3(0.42,0.6,0.23),jacket)
+	var head := MeshInstance3D.new()
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.14
+	head_mesh.height = 0.32
+	head.mesh = head_mesh
+	head.material_override = world.solid(Color("b58b6c"))
+	avatar.add_child(head)
+	head.position = Vector3(0,1.68,0)
+	world.box(avatar,Vector3(0,1.81,0.02),Vector3(0.27,0.06,0.3),pants)
+	for side in [-1,1]:
+		var leg := Node3D.new()
+		avatar.add_child(leg)
+		leg.position = Vector3(side*0.11,0.87,0)
+		world.cylinder(leg,Vector3(0,-0.34,0),0.085,0.65,pants)
+		world.box(leg,Vector3(0,-0.76,-0.045),Vector3(0.17,0.12,0.32),pants)
+		avatar_limbs.append(leg)
+		var arm := Node3D.new()
+		avatar.add_child(arm)
+		arm.position = Vector3(side*0.28,1.4,0)
+		world.cylinder(arm,Vector3(0,-0.27,0),0.065,0.54,jacket)
+		avatar_limbs.append(arm)
+
+func collect_meshes(root: Node, result: Array[MeshInstance3D]) -> void:
+	if root is MeshInstance3D:
+		result.append(root)
+	for child in root.get_children():
+		collect_meshes(child,result)
+
+func create_car() -> void:
+	car = CharacterBody3D.new()
+	car.name = "Vehicle"
+	car.floor_snap_length = 0.4
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(1.886,1.676,4.599)
+	collision.shape = shape
+	collision.position.y = 0.838
+	car.add_child(collision)
+	add_child(car)
+	car.position = CAR_START
+	car_visual = Node3D.new()
+	car.add_child(car_visual)
+	togg=ToggScript.new()
+	car_visual.add_child(togg)
+	togg.build(world)
+	for x in [-0.7,0.7]:
+		var light := SpotLight3D.new()
+		car.add_child(light)
+		light.position = Vector3(x,0.75,-2.1)
+		light.light_color = Color("e9f1ff")
+		light.light_energy = 2.5
+		light.spot_range = 35
+		light.spot_angle = 30
+		light.visible = false
+		headlights.append(light)
+
+func create_audio() -> void:
+	engine_audio = AudioStreamPlayer.new()
+	var stream := AudioStreamGenerator.new()
+	stream.mix_rate = 22050
+	stream.buffer_length = 0.15
+	engine_audio.stream = stream
+	engine_audio.volume_db = -25
+	add_child(engine_audio)
+	if not self_test:
+		engine_audio.play()
+		engine_playback = engine_audio.get_stream_playback()
+
+func audio_tick() -> void:
+	if engine_playback == null:
+		return
+	var available := engine_playback.get_frames_available()
+	var freq := 150.0+absf(car_speed)*8.0
+	for i in range(available):
+		engine_phase = fmod(engine_phase+freq/22050.0,1.0)
+		var wave := (sin(engine_phase*TAU)*0.10+sin(engine_phase*TAU*2.0)*0.035) if driving and not paused and audio_enabled else 0.0
+		engine_playback.push_frame(Vector2.ONE*wave)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
+		if paused:
+			resume()
+		else:
+			show_menu()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("map"):
+		if paused: resume()
+		else: show_map()
+		return
+	if paused:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode==KEY_N:
+			guide.toggle()
+			return
+		if event.physical_keycode==KEY_H:
+			var id: String=guide.location_id(player.global_position)
+			if id!="": guide.open_gallery(id)
+			else: notify("Fotoğrafları açmak için tarihî bir yapıya yaklaş.")
+			return
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		camera_yaw -= event.relative.x*0.0023
+		camera_pitch = clampf(camera_pitch-event.relative.y*0.0023,-1.18,0.8)
+		free_look_time = 2.0
+	if event.is_action_pressed("view"):
+		third_person = not third_person
+	if event.is_action_pressed("interact"):
+		interact()
+	if event.is_action_pressed("recover"):
+		if driving:
+			car.position = CAR_START
+			car.rotation = Vector3.ZERO
+			car.velocity = Vector3.ZERO
+			car_speed = 0
+		else:
+			player.position = START
+			player.velocity = Vector3.ZERO
+		notify("Başlangıç noktasına döndün.")
+	if event.is_action_pressed("lights"):
+		for light in headlights:
+			light.visible = not light.visible
+
+func _physics_process(delta: float) -> void:
+	if camera == null:
+		return
+	if not paused:
+		if driving:
+			drive_tick(delta)
+		else:
+			walk_tick(delta)
+		save_timer += delta
+		if save_timer>10.0 and not self_test:
+			save_timer = 0.0
+			save_progress()
+		update_nearest()
+		route_timer-=delta
+		if route_timer<=0:
+			route_timer=0.5
+			refresh_route()
+	update_camera(delta)
+	update_hud()
+	audio_tick()
+	if note_time>0:
+		note_time -= delta
+		if note_time <= 0:
+			message.text = ""
+
+func walk_tick(delta: float) -> void:
+	var input := Input.get_vector("left","right","forward","backward")
+	var direction := Basis(Vector3.UP,camera_yaw)*Vector3(input.x,0,input.y)
+	var speed := 6.5 if Input.is_action_pressed("run") else 3.6
+	player.velocity.x = move_toward(player.velocity.x,direction.x*speed,delta*20)
+	player.velocity.z = move_toward(player.velocity.z,direction.z*speed,delta*20)
+	if not player.is_on_floor():
+		player.velocity.y -= 22*delta
+	elif Input.is_action_just_pressed("jump"):
+		player.velocity.y = 6
+	else:
+		player.velocity.y = -0.1
+	var old := player.position
+	player.move_and_slide()
+	walked += player.position.distance_to(old)
+	if player.position.y < -5:
+		player.position = START
+	if input.length()>0.1:
+		avatar.rotation.y = lerp_angle(avatar.rotation.y,atan2(-direction.x,-direction.z),delta*10)
+	for i in range(avatar_limbs.size()):
+		avatar_limbs[i].rotation.x = sin(walked*2.8+(i%2)*PI+(PI if i>1 else 0.0))*0.48*input.length()
+	avatar.visible = third_person
+
+func drive_tick(delta: float) -> void:
+	var throttle := Input.get_action_strength("forward")-Input.get_action_strength("backward")
+	var turn := Input.get_action_strength("left")-Input.get_action_strength("right")
+	steering = move_toward(steering,turn*0.52,delta*1.8)
+	if Input.is_action_pressed("jump"):
+		car_speed = move_toward(car_speed,0,delta*18)
+	elif throttle != 0:
+		var acceleration := 10.0 if car_speed*throttle<0 else 4.8
+		car_speed = clampf(car_speed+throttle*acceleration*delta,-6.0,19.4)
+	else:
+		car_speed = move_toward(car_speed,0,delta*(0.5+absf(car_speed)*0.04))
+	# Bicycle steering: the yaw depends on wheelbase and actual signed speed.
+	car.rotation.y += car_speed/2.8*tan(steering)*delta/(1+absf(car_speed)*0.06)
+	var direction: Vector3 = (togg.get_node("Front").global_position-togg.get_node("Rear").global_position).normalized()
+	car.velocity = direction*car_speed+Vector3(0,-1,0)
+	var old := car.position
+	car.move_and_slide()
+	odometer += old.distance_to(car.position)
+	togg.animate(car_speed,steering,delta,Input.is_action_pressed("jump") or car_speed*throttle<0)
+	if car.get_slide_collision_count()>0:
+		for i in range(car.get_slide_collision_count()):
+			if absf(car.get_slide_collision(i).get_normal().y)<0.5:
+				car_speed *= 0.35
+	player.position = car.position
+	free_look_time -= delta
+	if free_look_time<0 and absf(car_speed)>1.5:
+		camera_yaw = lerp_angle(camera_yaw,car.rotation.y,delta*2.0)
+
+func update_camera(delta: float) -> void:
+	var target := car.position+Vector3(0,1.1,0) if driving else player.position+Vector3(0,1.68,0)
+	var rotation_basis := Basis.from_euler(Vector3(camera_pitch,camera_yaw,0))
+	if third_person or driving:
+		var distance := 6.5 if driving else 3.2
+		var offset := rotation_basis*Vector3(0.45,1.6 if driving else 0.35,distance)
+		var desired := target+offset
+		var excluded: Array[RID] = [player.get_rid(),car.get_rid()]
+		var ray := PhysicsRayQueryParameters3D.create(target,desired,1,excluded)
+		var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+		if not hit.is_empty():
+			desired = hit.position+hit.normal*0.2
+		camera.position = camera.position.lerp(desired,1.0-exp(-delta*14.0))
+		if camera.position.distance_to(target)>0.01:
+			camera.look_at(target,Vector3.UP)
+	else:
+		camera.position = target
+		camera.basis = rotation_basis
+	avatar.visible = third_person and not driving
+
+func exit_position() -> Vector3:
+	var space := get_world_3d().direct_space_state
+	for offset in [Vector3(-1.7,0.4,0),Vector3(1.7,0.4,0),Vector3(0,0.4,3.3)]:
+		var p: Vector3 = car.to_global(offset)
+		var query := PhysicsShapeQueryParameters3D.new()
+		var capsule := CapsuleShape3D.new()
+		capsule.radius=0.32
+		capsule.height=1.8
+		query.shape=capsule
+		query.transform=Transform3D(Basis(),p+Vector3(0,0.9,0))
+		query.exclude=[car.get_rid(),player.get_rid()]
+		if space.intersect_shape(query,1).is_empty():
+			return p
+	return Vector3.INF
+
+func interact() -> void:
+	if driving:
+		if absf(car_speed)>0.5:
+			notify("İnmek için önce dur. Boşluk: fren.")
+			return
+		var p := exit_position()
+		if not p.is_finite():
+			notify("Kapıların yanında boş alan yok. Aracı biraz ilerlet.")
+			return
+		driving=false
+		player.set_collision_layer_value(1,true)
+		player.set_collision_mask_value(1,true)
+		player.position=p
+		player.velocity=Vector3.ZERO
+		return
+	if player.position.distance_to(car.position)<3.5:
+		driving=true
+		avatar.hide()
+		player.set_collision_layer_value(1,false)
+		player.set_collision_mask_value(1,false)
+		camera_yaw=car.rotation.y
+		camera_pitch=-0.08
+		notify("W: ileri · S: geri · A/D: direksiyon · Boşluk: fren · E: in")
+		return
+	if nearest>=0:
+		var stop: Dictionary=world.stops[nearest]
+		if stop.topic==-1:
+			show_checkpoint()
+		else:
+			show_topic(stop.topic)
+
+func update_nearest() -> void:
+	nearest=-1
+	var distance := 3.0
+	for i in range(world.stops.size()):
+		var d: float=player.position.distance_to(world.stops[i].position)
+		if d<distance:
+			distance=d
+			nearest=i
+
+func create_ui() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var full := Control.new()
+	full.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	full.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	layer.add_child(full)
+	hud=Label.new()
+	full.add_child(hud)
+	hud.position=Vector2(28,22)
+	hud.add_theme_font_size_override("font_size",23)
+	hud.add_theme_color_override("font_shadow_color",Color.BLACK)
+	hud.add_theme_constant_override("shadow_offset_x",2)
+	hud.add_theme_constant_override("shadow_offset_y",2)
+	stats=Label.new()
+	full.add_child(stats)
+	stats.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	stats.offset_left=-350
+	stats.offset_right=-30
+	stats.offset_top=25
+	stats.offset_bottom=95
+	stats.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	stats.add_theme_font_size_override("font_size",18)
+	stats.add_theme_color_override("font_shadow_color",Color.BLACK)
+	stats.add_theme_constant_override("shadow_offset_x",2)
+	stats.add_theme_constant_override("shadow_offset_y",2)
+	prompt=Label.new()
+	full.add_child(prompt)
+	prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	prompt.offset_left=-480
+	prompt.offset_right=480
+	prompt.offset_top=-100
+	prompt.offset_bottom=-20
+	prompt.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	prompt.add_theme_font_size_override("font_size",21)
+	prompt.add_theme_color_override("font_shadow_color",Color.BLACK)
+	prompt.add_theme_constant_override("shadow_offset_x",2)
+	prompt.add_theme_constant_override("shadow_offset_y",2)
+	message=Label.new()
+	full.add_child(message)
+	message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	message.offset_left=-460
+	message.offset_right=460
+	message.offset_top=104
+	message.offset_bottom=164
+	message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	message.add_theme_font_size_override("font_size",20)
+	message.add_theme_color_override("font_shadow_color",Color.BLACK)
+	message.add_theme_constant_override("shadow_offset_x",2)
+	message.add_theme_constant_override("shadow_offset_y",2)
+	mini_map=MapScript.new()
+	mini_map.game=self
+	full.add_child(mini_map)
+	mini_map.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	mini_map.offset_left=24
+	mini_map.offset_right=264
+	mini_map.offset_top=-292
+	mini_map.offset_bottom=-42
+	navigation_label=Label.new()
+	full.add_child(navigation_label)
+	navigation_label.position=Vector2(28,91)
+	navigation_label.add_theme_font_size_override("font_size",18)
+	navigation_label.add_theme_color_override("font_shadow_color",Color.BLACK)
+	navigation_label.add_theme_constant_override("shadow_offset_x",2)
+	navigation_label.add_theme_constant_override("shadow_offset_y",2)
+	panel=PanelContainer.new()
+	full.add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	panel.offset_left=-360
+	panel.offset_right=360
+	panel.offset_top=-275
+	panel.offset_bottom=275
+	var style := StyleBoxFlat.new()
+	style.bg_color=Color(0.055,0.09,0.095,0.98)
+	style.content_margin_left=32
+	style.content_margin_right=32
+	style.content_margin_top=24
+	style.content_margin_bottom=24
+	style.corner_radius_top_left=14
+	style.corner_radius_top_right=14
+	style.corner_radius_bottom_left=14
+	style.corner_radius_bottom_right=14
+	panel.add_theme_stylebox_override("panel",style)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size=Vector2(656,490)
+	panel.add_child(scroll)
+	panel_content=VBoxContainer.new()
+	panel_content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	panel_content.add_theme_constant_override("separation",12)
+	scroll.add_child(panel_content)
+
+func clear_panel(title: String) -> void:
+	paused=true
+	activity_generation+=1
+	activity_busy=false
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	for child in panel_content.get_children():
+		panel_content.remove_child(child)
+		child.queue_free()
+	panel.show()
+	panel.get_child(0).set_deferred("scroll_vertical",0)
+	add_label(title,30)
+
+func add_label(text: String, font_size: int=18) -> Label:
+	var label := Label.new()
+	label.text=text
+	label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size",font_size)
+	label.add_theme_color_override("font_color",Color("e4e5d9"))
+	panel_content.add_child(label)
+	return label
+
+func add_button(text: String, callback: Callable) -> Button:
+	var button := Button.new()
+	button.text=text
+	button.custom_minimum_size.y=42
+	button.add_theme_font_size_override("font_size",18)
+	button.pressed.connect(callback)
+	panel_content.add_child(button)
+	return button
+
+func show_menu() -> void:
+	clear_panel("ROTA 81  /  EDİRNE YOLCULUĞU")
+	add_label("Togg T10X ile tarihî merkezden Karaağaç’a uzan. 16 durağı keşfet, görevleri tamamla ve polis kontrolüne hazırlan. M ile haritayı açıp gideceğin yeri seç.")
+	add_label("W A S D · hareket     Fare · etrafa bak\nShift · koş     Boşluk · zıpla / araçta fren\nE · araca bin, in veya panoyu oku\nV · kamera değiştir     L · farlar     M · harita\nR · başlangıca dön     Esc · menü",17)
+	add_button("Sokağa çık",resume).grab_focus()
+	add_button("Harita ve 16 durak",show_map)
+	add_button("Gezi defterim",show_journal)
+	add_button("Gerçek yapı fotoğrafları ve sesli rehber",show_heritage_library)
+	add_button("Tarih anlatımı: "+("açık" if guide.enabled else "kapalı"),func(): guide.enabled=not guide.enabled; show_menu())
+	add_button("Ses: "+("açık" if audio_enabled else "kapalı"),func(): audio_enabled=not audio_enabled; show_menu())
+	add_button("Kaynaklar ve kullanılan modeller",show_credits)
+	add_button("Kaydet ve çık",func(): save_progress(); get_tree().quit())
+	add_label("Tarihî yapıların mimari özellikleri referanslardan modellendi. Şehir yerleşimi oyun için düzenlendi; ölçülmüş birebir şehir kopyası değildir.",14)
+	add_label("Tarihî yerlere yaya yaklaşınca sesli rehber başlar. N: duraklat / sürdür. H: gerçek yapı fotoğrafları. Ses, yapay Türkçe anlatıcıyla hazırlanmıştır.",15)
+
+func show_heritage_library() -> void:
+	clear_panel("Edirne · Fotoğraflar ve sesli rehber")
+	for entry in guide.entries.values():
+		var id: String=entry.id
+		add_button(entry.title+" · Dinleyerek gez",func(): guide.play_location(id,true); resume())
+		if guide.photos.any(func(item): return item.id==id):
+			add_button(entry.title+" · Gerçek fotoğraflar",func(): guide.open_gallery(id))
+	add_button("Menüye dön",show_menu)
+
+func resume() -> void:
+	paused=false
+	activity_generation+=1
+	panel.hide()
+	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+
+func show_credits() -> void:
+	clear_panel("Kaynaklar")
+	add_label("Godot Engine (MIT).\nYol, duvar dokuları ve gökyüzü: Poly Haven (CC0).\nTogg T10X: resmî katalogdan boyut ve dış görünüm referansıyla bu oyun için oluşturulan özgün model; üretici CAD verisi değildir.\nTarihî yapılar: Kültür Portalı, Edirne Valiliği, ilgili kurumların mimari açıklamaları ve fotoğraflarına dayanan özgün modeller. Ölçülmüş rölöve veya fotogrametri değildir.\nHer durağın kaynak adresi gezi defterinde bulunur. Model ayrıntıları: ARCHITECTURE.md.",17)
+	add_button("Menüye dön",show_menu)
+
+func topic_text(index: int) -> String:
+	if index<0 or index>=16: return ""
+	var stop: Dictionary=world.stops[index]
+	return stop.name+"\n\n"+"\n".join(stop.facts)
+
+func show_topic(index: int) -> void:
+	clear_panel(world.stops[index].name)
+	add_label(world.stops[index].intro,18)
+	add_label(topic_text(index),20)
+	if not learned.has(index):
+		add_button("Keşif görevine başla · 60 ₺",func(): start_activity(index))
+	else:
+		add_label("✓ Bu durağın görevini tamamladın.")
+	add_label("Kaynak: "+world.stops[index].source,13)
+	var id: String=world.stops[index].id
+	if guide.entries.has(id):
+		add_button("Tarihini dinleyerek gez",func(): guide.play_location(id,true); resume())
+		if guide.photos.any(func(item): return item.id==id):
+			add_button("Gerçek yapı fotoğrafları",func(): guide.open_gallery(id))
+	add_button("Sokağa dön",resume)
+
+func start_activity(index: int) -> void:
+	activity_index=index
+	activity_step=0
+	activity_found.clear()
+	show_activity()
+
+func show_activity() -> void:
+	var stop: Dictionary=world.stops[activity_index]
+	clear_panel(stop.name+" · Keşif görevi")
+	var clues: Array=stop.clues
+	match stop.activity:
+		"observe":
+			add_label("Az önce incelediğin yapının üç mimari ayrıntısını seç. Yanlış seçimde tekrar deneyebilirsin.")
+			add_label("Bulunan: %d / %d"%[activity_found.size(),clues.size()])
+			var options: Array=clues.duplicate()
+			options.append_array(["Cam gökdelen cephesi","Beton otoyol viyadüğü"])
+			options.shuffle()
+			for option in options:
+				var button := add_button(("✓ " if activity_found.has(option) else "")+option,func():
+					if option in clues:
+						if not activity_found.has(option): activity_found.append(option)
+						if activity_found.size()==clues.size(): complete_stop(activity_index)
+						else: show_activity()
+					else: notify("Bu ayrıntı bu yapıya ait değil. Yeniden bak."))
+				button.disabled=activity_found.has(option)
+		"sequence":
+			add_label("Hazırlık adımlarını doğru sırayla seç. Adım %d / %d"%[activity_step+1,clues.size()])
+			var options: Array=clues.duplicate()
+			options.shuffle()
+			for option in options:
+				var button := add_button(option,func():
+					if option==clues[activity_step]:
+						activity_step+=1
+						if activity_step==clues.size(): complete_stop(activity_index)
+						else: show_activity()
+					else: notify("Sıra henüz bu adımda değil."))
+				button.disabled=clues.find(option)<activity_step
+		"memory":
+			var pair: PackedStringArray=clues[activity_step].split("|")
+			add_label("Doğru eşini bul: "+pair[0],24)
+			var options: Array=clues.duplicate()
+			options.shuffle()
+			for option in options:
+				var answer: String=option.split("|")[1]
+				add_button(answer,func():
+					if answer==pair[1]:
+						activity_step+=1
+						if activity_step==clues.size(): complete_stop(activity_index)
+						else: show_activity()
+					else: notify("Bu ikisi eşleşmiyor. Tekrar dene."))
+		"rhythm":
+			add_label("Çalgı sırasını izle; ardından aynı sırayla düğmelere bas.")
+			var cue := add_label("Hazır",28)
+			var repeat := add_button("Sırayı göster / yeniden başlat",func(): play_rhythm(cue))
+			for instrument in ["DAVUL","ZURNA"]:
+				add_button(instrument,func():
+					if activity_busy: return
+					if instrument==clues[activity_step]:
+						activity_step+=1
+						cue.text="%d / %d"%[activity_step,clues.size()]
+						if activity_step==clues.size(): complete_stop(activity_index)
+					else: activity_step=0; cue.text="Tekrar dene veya sırayı yeniden izle.")
+			repeat.grab_focus()
+	add_button("Bilgilere dön",func(): show_topic(activity_index))
+
+func play_rhythm(cue: Label) -> void:
+	if activity_busy: return
+	activity_busy=true
+	activity_step=0
+	var generation := activity_generation
+	for instrument in world.stops[activity_index].clues:
+		if generation!=activity_generation or not is_instance_valid(cue): return
+		cue.text=instrument
+		await get_tree().create_timer(0.65).timeout
+		if generation!=activity_generation or not is_instance_valid(cue): return
+		cue.text="·"
+		await get_tree().create_timer(0.2).timeout
+	if generation!=activity_generation or not is_instance_valid(cue): return
+	cue.text="Sıra sende"
+	activity_busy=false
+
+func award_stop(index: int) -> bool:
+	if index<0 or index>=16 or learned.has(index): return false
+	learned.append(index)
+	money+=60
+	save_progress()
+	return true
+
+func complete_stop(index: int) -> void:
+	var rewarded := award_stop(index)
+	clear_panel("Durak tamamlandı")
+	add_label(world.stops[index].name+" gezi defterine eklendi."+(" +60 ₺" if rewarded else ""),22)
+	add_label("%d / 16 durak tamamlandı."%learned.size())
+	choose_next_destination()
+	add_button("Sonraki durağa git",resume)
+	add_button("Haritadan durak seç",show_map)
+
+func show_journal() -> void:
+	clear_panel("Gezi defterim · %d / 16"%learned.size())
+	if learned.is_empty(): add_label("Haritadan bir durak seç, panoya yaklaş ve E’ye bas. Görevi tamamlayınca bilgi defterine eklenir.")
+	for index in learned:
+		add_label(topic_text(index),17)
+		add_label("Kaynak: "+world.stops[index].source,12)
+	add_label("Şehir kontrolü: "+("tamamlandı" if passed else "bekliyor"))
+	add_button("Menüye dön",show_menu)
+
+func eligible_for_checkpoint() -> bool:
+	var categories: Dictionary={}
+	var historic := 0
+	for i in learned:
+		categories[world.stops[i].category]=true
+		if world.stops[i].category=="history": historic+=1
+	return learned.size()>=8 and categories.size()>=3 and historic>=2
+
+func build_quiz() -> Array:
+	var questions: Array=[]
+	for i in learned:
+		var stop: Dictionary=world.stops[i]
+		var choices: Array=stop.wrong.duplicate()
+		choices.append(stop.answer)
+		questions.append({"stop_id":stop.id,"text":stop.question,"answer":stop.answer,"choices":choices})
+	questions.shuffle()
+	return questions.slice(0,mini(10,questions.size()))
+
+func show_checkpoint() -> void:
+	clear_panel("Şehir çıkışı · Polis kontrolü")
+	if passed:
+		add_label("Şehir kontrolünü geçtin. Edirne’de serbestçe dolaşabilir, kalan durakları tamamlayabilirsin. Diğer illere geçiş henüz bu sürüme eklenmedi.")
+	elif not eligible_for_checkpoint():
+		add_label("En az 8 durak, 3 farklı kategori ve 2 tarih durağı tamamla. Topladığın bilgi: %d / 16"%learned.size())
+	else:
+		add_label("Yalnızca tamamladığın duraklardan %d soru. En az yüzde 70 başarıyla geçiş izni ve tek seferlik ödül kazanırsın."%mini(10,learned.size()))
+		add_button("Sınava başla",func():
+			quiz=build_quiz()
+			quiz_index=0
+			quiz_score=0
+			show_question())
+	add_button("Sokağa dön",resume)
+
+func show_question() -> void:
+	clear_panel("Polis kontrolü  ·  %d / %d"%[quiz_index+1,quiz.size()])
+	var question: Dictionary=quiz[quiz_index]
+	add_label(question.text,22)
+	var choices: Array=question.choices.duplicate()
+	choices.shuffle()
+	for answer in choices:
+		add_button(answer,func():
+			var correct: bool=answer==question.answer
+			if correct: quiz_score+=1
+			clear_panel("Doğru cevap" if correct else "Bir daha hatırla")
+			add_label("Yanıt: "+question.answer,20)
+			add_button("Devam",func():
+				quiz_index+=1
+				if quiz_index>=quiz.size(): finish_quiz()
+				else: show_question()))
+
+func finish_quiz() -> void:
+	clear_panel("%d / %d doğru"%[quiz_score,quiz.size()])
+	if quiz_score>=ceili(quiz.size()*0.7):
+		if not passed:
+			passed=true
+			money+=500+quiz_score*20
+			save_progress()
+		add_label("Yolun açık! Şehir kontrolünü tamamladın.")
+	else:
+		add_label("Geçiş için yüzde 70 başarı gerekiyor. Gezi defterini inceleyip yeniden deneyebilirsin.")
+	add_button("Sokağa dön",resume)
+
+func select_destination(index: int) -> void:
+	destination=clampi(index,0,world.stops.size()-1)
+	refresh_route()
+	notify(world.stops[destination].name+" için rota çizildi.")
+	resume()
+
+func choose_next_destination() -> void:
+	var best := INF
+	destination=16
+	for i in range(16):
+		if not learned.has(i):
+			var d: float=player.position.distance_to(world.stops[i].position)
+			if d<best: destination=i; best=d
+	refresh_route()
+
+func refresh_route() -> void:
+	if navigator==null: return
+	route_points=navigator.route(car.position if driving else player.position,world.stops[destination].position)
+
+func show_map() -> void:
+	clear_panel("Edirne · Harita ve duraklar")
+	add_label("Bir numaraya veya aşağıdaki durağa tıkla. Sarı çizgi sokaklardan giden rotanı gösterir.",16)
+	var map := MapScript.new()
+	map.game=self
+	map.overview=true
+	map.custom_minimum_size=Vector2(570,340)
+	panel_content.add_child(map)
+	for i in range(world.stops.size()):
+		var stop: Dictionary=world.stops[i]
+		add_button("%02d · %s%s"%[i+1,stop.name,"  ✓" if learned.has(i) else ""],func(): select_destination(i))
+	add_button("Sokağa dön",resume)
+
+func update_hud() -> void:
+	if hud==null: return
+	hud.text="ROTA 81\nEdirne · Tarihin sokaklarında"
+	stats.text="%d ₺   ·   %d / 16 keşif\n%d FPS  ·  %s"%[money,learned.size(),Engine.get_frames_per_second(),"Togg T10X · %.0f km/sa"%(absf(car_speed)*3.6) if driving else "Yaya"]
+	mini_map.visible=not paused
+	navigation_label.visible=not paused
+	var distance := 0.0
+	for i in range(route_points.size()-1): distance+=route_points[i].distance_to(route_points[i+1])
+	var turn_hint := ""
+	if route_points.size()>1:
+		var next: Vector3=route_points[1]-player.position
+		if next.length()<10 and route_points.size()>2: next=route_points[2]-player.position
+		var yaw: float=car.rotation.y if driving else camera_yaw
+		var angle := wrapf(atan2(-next.x,-next.z)-yaw,-PI,PI)
+		turn_hint="İleri" if absf(angle)<0.5 else ("Sola" if angle>0 else "Sağa")
+	navigation_label.text="%s · %.0f m\n%s · M: harita"%[world.stops[destination].name,distance,turn_hint]
+	if paused: prompt.text=""
+	elif driving: prompt.text="W · ileri     S · geri     A/D · direksiyon     Boşluk · fren     E · in"
+	elif player.position.distance_to(car.position)<3.5: prompt.text="E · Togg T10X’e bin\nM · harita     Esc · menü"
+	elif nearest>=0: prompt.text="E · "+world.stops[nearest].name
+	else: prompt.text="WASD · yürü     Shift · koş     V · kamera     M · harita     Esc · menü"
+
+func notify(text: String) -> void:
+	message.text=text
+	note_time=5.0
+
+func save_progress() -> void:
+	if self_test or capture_test: return
+	var ids: Array[String]=[]
+	for i in learned: ids.append(world.stops[i].id)
+	var data := {"version":2,"completed_ids":ids,"legacy_learned":legacy_learned,"money":money,"passed":passed,"walked":walked,"odometer":odometer}
+	if write_save(data,SAVE_FILE)==OK:
+		save_failed=false
+		return
+	if not save_failed:
+		save_failed=true
+		notify("Kayıt yazılamadı. Oyunu yazılabilir klasörden aç.")
+
+func write_save(data: Dictionary,path: String) -> Error:
+	var file := FileAccess.open(path+".tmp",FileAccess.WRITE)
+	if not file: return FileAccess.get_open_error()
+	file.store_string(JSON.stringify(data))
+	file.close()
+	return DirAccess.rename_absolute(path+".tmp",path)
+
+func apply_progress(data: Dictionary) -> void:
+	if data.get("version",0) not in [1,2]: return
+	var saved_money: Variant=data.get("money",0)
+	if not (saved_money is int or saved_money is float) or not is_finite(float(saved_money)) or saved_money<0: return
+	money=int(saved_money)
+	passed=data.get("passed",false)==true
+	learned.clear()
+	if data.get("version")==1:
+		var old: Variant=data.get("learned",[])
+		if old is Array:
+			legacy_learned=old.duplicate()
+			var migration := {1:0,2:13,3:5}
+			for i in old:
+				if (i is float or i is int) and int(i)==i and migration.has(int(i)):
+					var mapped: int=migration[int(i)]
+					if not learned.has(mapped): learned.append(mapped)
+	else:
+		var ids: Variant=data.get("completed_ids",[])
+		if ids is Array:
+			for i in range(16):
+				if world.stops[i].id in ids: learned.append(i)
+		var old: Variant=data.get("legacy_learned",[])
+		if old is Array: legacy_learned=old.duplicate()
+	for key in ["walked","odometer"]:
+		var value: Variant=data.get(key,0)
+		if (value is float or value is int) and is_finite(float(value)) and value>=0: set(key,float(value))
+
+func load_progress() -> void:
+	if self_test or capture_test or not FileAccess.file_exists(SAVE_FILE): return
+	var data: Variant=JSON.parse_string(FileAccess.get_file_as_string(SAVE_FILE))
+	if data is Dictionary: apply_progress(data)
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_WM_CLOSE_REQUEST:
+		save_progress()
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and not self_test and not capture_test and panel!=null:
+		show_menu()
+
+var test_failures: int = 0
+
+func check(condition: bool,description: String) -> void:
+	if not condition:
+		test_failures+=1
+		push_error("TEST FAILED: "+description)
+
+func physical_key(code: Key,pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode=code
+	event.pressed=pressed
+	Input.parse_input_event(event)
+
+func run_tests() -> void:
+	paused=false
+	panel.hide()
+	for i in range(15): await get_tree().physics_frame
+	var origin := player.position
+	physical_key(KEY_W,true)
+	for i in range(60): await get_tree().physics_frame
+	physical_key(KEY_W,false)
+	check(player.position.z<origin.z-2.5,"Physical W walks forward")
+	check(player.position.y>-0.2,"Ground supports player")
+	player.position=Vector3(-3.4,0.5,40)
+	await get_tree().physics_frame
+	interact()
+	check(driving,"Enter Togg")
+	origin=car.position
+	var forward: Vector3=(togg.get_node("Front").global_position-togg.get_node("Rear").global_position).normalized()
+	physical_key(KEY_W,true)
+	for i in range(90): await get_tree().physics_frame
+	physical_key(KEY_W,false)
+	check((car.position-origin).dot(forward)>3,"W travels toward visible nose")
+	check((camera.position-car.position).dot(forward)<0,"Driving camera is behind car")
+	interact()
+	check(driving,"Cannot exit moving car")
+	physical_key(KEY_SPACE,true)
+	for i in range(70): await get_tree().physics_frame
+	physical_key(KEY_SPACE,false)
+	check(absf(car_speed)<0.1,"Space stops vehicle")
+	origin=car.position
+	physical_key(KEY_S,true)
+	for i in range(75): await get_tree().physics_frame
+	physical_key(KEY_S,false)
+	check((car.position-origin).dot(forward)<-2,"Physical S reverses toward rear")
+	physical_key(KEY_SPACE,true)
+	for i in range(60): await get_tree().physics_frame
+	physical_key(KEY_SPACE,false)
+	interact()
+	check(not driving,"Safe stationary exit")
+	check(player.position.distance_to(car.position)>1.2,"Exit outside vehicle")
+	paused=true
+	check(world.stops.size()==17,"Sixteen discoveries and one checkpoint")
+	check(world.landmarks.dome_count.eskicami==9,"Eski Cami nine principal domes")
+	check(world.landmarks.dome_count.bedesten==14,"Bedesten fourteen domes")
+	check(world.landmarks.minaret_count.selimiye==4,"Selimiye four minarets")
+	check(world.landmarks.bridge_arches.meric==12,"Meric twelve arches")
+	check(world.landmarks.bridge_arches.tunca==10,"Tunca ten arches")
+	var space := get_world_3d().direct_space_state
+	for stop in world.stops:
+		var pos: Vector3=stop.position
+		var query := PhysicsShapeQueryParameters3D.new()
+		var shape := CapsuleShape3D.new()
+		shape.radius=0.30
+		shape.height=1.8
+		query.shape=shape
+		query.transform=Transform3D(Basis(),pos+Vector3(0,1.0,1.8))
+		query.exclude=[player.get_rid(),car.get_rid()]
+		check(space.intersect_shape(query,1).is_empty(),"Stop approach clear: "+stop.id)
+		var route: PackedVector3Array = navigator.route(START,pos)
+		check(route.size()>=2 and route[-1].distance_to(pos)<0.01,"Route reaches "+stop.id)
+		for j in range(1,route.size()-2):
+			var a: Vector3=route[j]+Vector3(0,0.9,0)
+			var b: Vector3=route[j+1]+Vector3(0,0.9,0)
+			if a.distance_to(b)<0.1: continue
+			var ray := PhysicsRayQueryParameters3D.create(a,b,1,[player.get_rid(),car.get_rid()])
+			check(space.intersect_ray(ray).is_empty(),"Driving route has no wall: "+stop.id+str(j))
+	# Move a real vehicle over both bridge entries and exits, including terrain seams.
+	driving=true
+	player.set_collision_layer_value(1,false)
+	player.set_collision_mask_value(1,false)
+	car.position=Vector3(0,0.12,175)
+	car.rotation.y=PI
+	car_speed=0
+	paused=false
+	physical_key(KEY_W,true)
+	for i in range(870): await get_tree().physics_frame
+	physical_key(KEY_W,false)
+	check(car.position.z>390,"Drive across Tunca and Meric to Karaagac: "+str(car.position))
+	check(car.position.y>-0.2,"Bridge decks support car")
+	paused=true
+	driving=false
+	car_speed=0
+	learned.clear()
+	money=0
+	check(award_stop(0),"First completion rewarded")
+	check(not award_stop(0) and money==60,"Repeated completion cannot farm money")
+	check(not eligible_for_checkpoint(),"Checkpoint blocks insufficient discovery")
+	for i in [1,2,5,10,13,14,15]: award_stop(i)
+	check(eligible_for_checkpoint(),"Eight diverse stops unlock quiz")
+	var questions := build_quiz()
+	check(questions.size()==8,"Quiz uses available completed stops")
+	var ids: Array=[]
+	for q in questions:
+		check(q.answer in q.choices,"Quiz includes correct answer")
+		check(not ids.has(q.stop_id),"No duplicate quiz stop")
+		ids.append(q.stop_id)
+		var found := false
+		for i in learned:
+			if world.stops[i].id==q.stop_id: found=true
+		check(found,"Quiz only asks learned facts")
+	for i in range(16):
+		show_topic(i)
+		start_activity(i)
+		check(panel_content.get_child_count()>3,"Activity UI builds: "+world.stops[i].id)
+	apply_progress({"version":1,"learned":[0,1,2,3],"money":440,"passed":true,"walked":12.0,"odometer":34.0})
+	check(money==440 and passed and learned.has(0) and learned.has(13) and learned.has(5),"Old save preserves money, permission, learned equivalents")
+	check(walked==12 and odometer==34,"Old save preserves distances")
+	apply_progress({"version":2,"completed_ids":["selimiye","meric","selimiye","unknown"],"money":120,"passed":false})
+	check(learned.size()==2 and learned.has(0) and learned.has(11),"Version two loads stable IDs without duplicates")
+	var test_path := "res://../work/test-progress.json"
+	check(write_save({"version":2,"money":120},test_path)==OK,"Atomic save creates file")
+	check(write_save({"version":2,"money":180},test_path)==OK,"Atomic save replaces existing file")
+	var roundtrip: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(test_path))
+	check(roundtrip.money==180,"Save contents survive roundtrip")
+	await test_interiors()
+	test_heritage_guide()
+	print("ROTA81 V2 TESTS: ","PASSED" if test_failures==0 else "FAILED", " · failures=",test_failures)
+	get_tree().quit(0 if test_failures==0 else 1)
+
+func test_heritage_guide() -> void:
+	check(guide.entries.size()==12,"Twelve narrated heritage stops")
+	for id in guide.entries:
+		check(guide.play_location(id,true),"Narration audio loads: "+id)
+		check(guide.captions.size()==guide.entries[id].sentences.size(),"Every sentence has subtitles: "+id)
+		var previous_end := 0.0
+		for caption in guide.captions:
+			check(caption.start>=previous_end and caption.end>caption.start,"Ordered subtitle timing: "+id)
+			previous_end=caption.end
+		check(previous_end<=guide.speaker.stream.get_length()+0.1,"Subtitles fit audio: "+id)
+		check(not guide.play_location(id),"Automatic narration does not repeat: "+id)
+		check(guide.photos.any(func(item): return item.id==id),"Photo gallery covers: "+id)
+	paused=false
+	guide.manual_pause=false
+	guide.toggle()
+	guide.update_playback_state()
+	check(guide.speaker.stream_paused,"Narration pause works")
+	guide.toggle()
+	guide.update_playback_state()
+	check(not guide.speaker.stream_paused,"Narration resumes")
+	audio_enabled=false
+	guide.update_playback_state()
+	check(guide.speaker.stream_paused,"Global mute pauses narration")
+	audio_enabled=true
+	guide.open_gallery("selimiye")
+	check(paused and guide.gallery.visible and guide.picture.texture!=null,"Gallery opens with photo and pauses movement")
+	guide.change_photo(1)
+	check(guide.gallery_index==1,"Gallery next photo")
+	guide.close_gallery()
+	check(not paused and not guide.gallery.visible,"Gallery returns to walking")
+	guide.speaker.stop()
+	guide.active_id=""
+	for room in world.landmarks.interiors:
+		check(guide.location_id(room.root.to_global(Vector3(0,1,0)))==room.id,"Interior triggers its own narration: "+room.id)
+
+func test_interiors() -> void:
+	paused=true
+	driving=false
+	player.set_collision_layer_value(1,true)
+	player.set_collision_mask_value(1,true)
+	check(world.landmarks.interiors.size()==6,"Six walkable heritage interiors")
+	for room in world.landmarks.interiors:
+		var node: Node3D=room.root
+		player.position=node.to_global(Vector3(0,0.3,room.depth/2+3))
+		player.velocity=Vector3.ZERO
+		# Physical motion through the actual doorway in both directions.
+		for step in range(180):
+			player.velocity=Vector3(0,-1,-3.6)
+			player.move_and_slide()
+			await get_tree().physics_frame
+		check(node.to_local(player.position).z<room.depth/2-4,"Walk through entrance: "+room.id)
+		check(player.position.y>-0.2,"Interior floor supports visitor: "+room.id)
+		for step in range(180):
+			player.velocity=Vector3(0,-1,3.6)
+			player.move_and_slide()
+			await get_tree().physics_frame
+		check(node.to_local(player.position).z>room.depth/2+2,"Walk back outside: "+room.id)
+		var ray := PhysicsRayQueryParameters3D.create(node.to_global(Vector3(0,1,0)),node.to_global(Vector3(room.width,1,0)),1,[player.get_rid(),car.get_rid()])
+		check(not get_world_3d().direct_space_state.intersect_ray(ray).is_empty(),"Interior walls remain solid: "+room.id)
+
+func capture_scene() -> void:
+	paused=true
+	panel.hide()
+	mini_map.hide()
+	navigation_label.hide()
+	set_physics_process(false)
+	hud.hide()
+	stats.hide()
+	prompt.hide()
+	var suffix := "-low" if RenderingServer.get_current_rendering_method()=="gl_compatibility" else ""
+	var views := [
+		["street-v3",Vector3(-5.8,2.0,42),Vector3(0,2,-20)],
+		["selimiye-interior",Vector3(70,1.7,-401),Vector3(70,7,-426)],
+		["eskicami-interior",Vector3(70,1.7,-141),Vector3(67,6,-170)],
+		["ucserefeli-interior",Vector3(-210,1.7,-283),Vector3(-216,5,-298)],
+		["bayezid-interior",Vector3(-210,1.7,-416),Vector3(-210,4,-430)],
+		["bedesten-interior",Vector3(210,1.7,-237),Vector3(212,4,-280)],
+		["sinagog-interior",Vector3(-210,1.7,16),Vector3(-210,7,-12)],
+		["togg-front",Vector3(-7.4,2.6,32.7),CAR_START+Vector3(0,0.8,0)],
+		["togg-rear",Vector3(0.8,2.5,44.4),CAR_START+Vector3(0,0.8,0)],
+		["street-v2",Vector3(-5.8,2.0,42),Vector3(0,2,-20)],
+		["selimiye-v2",Vector3(10,40,-321),Vector3(70,17,-406)],
+		["eskicami-v2",Vector3(17,28,-105),Vector3(70,10,-157)],
+		["ucserefeli-v2",Vector3(-268,38,-214),Vector3(-210,15,-280)],
+		["bayezid-v2",Vector3(-290,45,-343),Vector3(-210,9,-415)],
+		["adalet-v2",Vector3(-103,20,-364),Vector3(-70,13,-406)],
+		["bedesten-v2",Vector3(168,32,-216),Vector3(210,6,-272)],
+		["alipasa-v2",Vector3(179,19,-97),Vector3(210,3,-153)],
+		["rustem-v2",Vector3(163,32,56),Vector3(210,6,-5)],
+		["sinagog-v2",Vector3(-247,20,60),Vector3(-210,10,0)],
+		["meric-v2",Vector3(85,10,407),Vector3(0,0,340)],
+		["tunca-v2",Vector3(55,8,264),Vector3(0,0,220)],
+		["karaagac-v2",Vector3(-185,22,410),Vector3(-130,8,470)],
+		["kirkpinar-v2",Vector3(11,28,-471),Vector3(70,2,-515)]
+	]
+	for view in views:
+		if "--capture-interiors" in OS.get_cmdline_user_args() and not ("interior" in view[0] or view[0]=="street-v3"): continue
+		if "--capture-fast" in OS.get_cmdline_user_args() and view[0] not in ["togg-front","selimiye-v2","meric-v2"]: continue
+		camera.position=view[1]
+		camera.look_at(view[2])
+		for i in range(30): await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://../work/"+view[0]+suffix+".png")
+		print("CAPTURE ",view[0],": ",Engine.get_frames_per_second()," FPS")
+	show_map()
+	for i in range(5): await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("res://../work/map-v2"+suffix+".png")
+	show_menu()
+	for i in range(5): await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("res://../work/menu-v2"+suffix+".png")
+	# Verify the actual driving HUD, camera and navigation overlay as well.
+	hud.show()
+	stats.show()
+	prompt.show()
+	car.position=CAR_START
+	car.rotation.y=0
+	camera_yaw=0
+	camera_pitch=-0.08
+	driving=true
+	player.set_collision_layer_value(1,false)
+	player.set_collision_mask_value(1,false)
+	set_physics_process(true)
+	resume()
+	destination=0
+	for i in range(60): await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("res://../work/driving-hud"+suffix+".png")
+	get_tree().quit()

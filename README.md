@@ -1,0 +1,67 @@
+# Rota 81 — Edirne yolculuğu
+
+Masaüstündeki **Rota 81** kısayoluna veya bu klasördeki `Rota81-Oyna.cmd` dosyasına çift tıkla. Menüde **Sokağa çık** seçeneğini kullan. Oyun açıksa güncellemeyi görmek için kapatıp yeniden aç. Grafik sorunu yaşarsan `Rota81-Dusuk-Grafik.cmd` ile daha hafif görüntü modunu aç.
+
+## Kontroller
+
+| Tuş | İşlev |
+| --- | --- |
+| W / yukarı | İleri yürü; araçta ileri git |
+| S / aşağı | Geri yürü; araçta geri git |
+| A / D | Yana yürü; araçta direksiyon |
+| Fare | Etrafa bak |
+| Shift | Koş |
+| Boşluk | Yaya zıpla; araçta fren |
+| E | Yakındaki araca bin; durduktan sonra in; keşif panosunu oku |
+| V | Yaya göz hizası / üçüncü kişi kamera |
+| L | Farları aç/kapat |
+| N | Tarih anlatımını duraklat/sürdür; bitmiş anlatımı yeniden başlat |
+| H | Yakındaki tarihî yapının gerçek fotoğraflarını aç |
+| M | Haritayı aç/kapat; durak seçip rota çiz |
+| R | Takılırsan başlangıca dön |
+| Esc | Menü ve fareyi serbest bırak |
+
+## Bu sürüm
+
+### 17 Eylül: sesli rehber ve altı iç mekân
+
+Yarım kalan sesli rehber ve yeni iç mekân çalışması tamamlanıp oyuna bağlandı. On iki tarihî durağa yaya yaklaşınca Türkçe anlatım başlar; cümlelerle eşleşen altyazılar görünür. N ile duraklat/sürdür. Menüden tarih anlatımını veya bütün sesleri kapatabilirsin. Sesler yapay Türkçe anlatıcıyla hazırlanmıştır; internet gerekmez.
+
+H ile veya menüdeki fotoğraf/rehber bölümünden 36 gerçek yapı fotoğrafını açabilirsin. Ok tuşları fotoğraf değiştirir, fare tekerleği yakınlaştırır, sürükleme büyütülmüş fotoğrafı kaydırır. Kaynak ve lisans her fotoğrafta gösterilir. Esc yürüyüşe döner.
+
+Büyük Sinagog da gezilebilir; toplam altı iç mekân var. Yapılara özgü kubbe, kemer, mahfil, galeri ve avizeler içeren yeni geometri kullanılıyor. Kubbeleri örten yanlış tavan plakaları kaldırıldı. Bu çalışma hâlâ ölçülmüş birebir rekonstrüksiyon veya fotogerçekçi bir oyun değildir. Güncel kapsam: [REALISM.md](REALISM.md). Aşağıdaki 16 Eylül kayıtları önceki sürümleri anlatır.
+
+### 16 Eylül: iç mekân ayrıntıları
+
+Beş gezilebilir yapıda dokulu sıva, duvar silmeleri ve geometrik motifler; camilerde desenli halı, çini paneller, pencere kafesleri, sütun kaide/başlıkları, minber korkulukları ve ışıklı avizeler eklendi. Bedesten'de ahşap damarlı tezgâhlar, raflar, seramik kaplar ve asılı fenerler var. Geniş ve düz iç ışık azaltıldı; her yapıya gölge üreten tavan ışığı eklendi. Süslemeler oyun için üretilmiş temsili desenlerdir, tarihî yapıların birebir bezeme kopyaları değildir.
+
+### 16 Eylül: sokak atmosferi ve gezilebilir iç mekânlar
+
+**Selimiye, Eski Cami, Üç Şerefeli, II. Bayezid Camii ve Bedesten** kapılarından yürüyerek girilip çıkılabilir. M ile durağa rota çiz; panodan sonra yapıya ilerle ve **İÇERİYİ GEZ** yazılı açık kapıyı bul. Giriş için tuşa basmak gerekmez. Fareyle yukarı bakarak kubbeleri inceleyebilirsin; V göz hizası/üçüncü kişi kamerasını değiştirir.
+
+Camilerde halı, mihrap/minber, kubbeli iç tavan, avize ve iç aydınlatma; Bedesten'de açık koridor ve kumaş tezgâhları var. Selimiye'nin sekiz desteği ve Eski Cami'nin dört payesi/dokuz kubbe düzeni sadeleştirildi. İç mekânlar ölçülmüş rekonstrüksiyon değildir; süslemeler temsilîdir. Bu sürümde diğer kapalı yapıların içi ve külliyenin yan kanatları açılmadı. Ali Paşa geçidi ile Rüstem Paşa'nın avlusu zaten yürünebilir.
+
+Sokakta farklı renkli çizgili tenteler, vitrin rafları, bitki kasaları, kafe levhaları, gölgeli oturma noktaları ve yol ayrıntıları eklendi; güneş/gölge ve sis ayarları güncellendi. Trafik ve yaya kalabalığı henüz yok.
+
+Togg T10X dış görünümünden modellenmiş araç, büyütülmüş sokak ağı, araçla geçilen Meriç ve Tunca köprüleri, Edirne'nin 16 durağı, dört tür keşif görevi, gezi defteri ve polis sınavı bulunur. Her durak bir defa 60 ₺ verir. Sınav için en az 8 durak, 3 kategori ve 2 tarih durağı gerekir; yalnızca tamamlanan duraklardan 8–10 soru sorulur. Başarı eşiği yüzde 70'tir. Diğer illere geçiş henüz yoktur.
+
+Selimiye, Eski Cami, Üç Şerefeli, II. Bayezid Külliyesi, Adalet Kasrı, Bedesten, Ali Paşa Çarşısı, Rüstem Paşa Kervansarayı, Büyük Sinagog, iki köprü ve Karaağaç Garı ayrı dış cephe modellerine sahiptir. Fotoğraf ve mimari özelliklere dayanırlar; birebir ölçülmüş kopyalar veya GTA düzeyinde fotogerçekçi modeller değildir. Sokak yerleşimi oyun için düzenlendi. Teker ve direksiyon animasyonu, fren ışıkları var; gerçek süspansiyon ve hasar yok. Model kaynakları ve sınırlar: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+İlerleme `game/progress.json` içinde tutulur. Eski yerel kayıtların parası, geçiş izni, mesafeleri ve karşılığı bulunan keşifleri korunur. Tarayıcıdaki kayıt ayrıdır. Test ve görüntü alma modları oyuncunun kaydını değiştirmez. Motorun ayarları `runtime/editor_data`, oyun önbelleği `game/.godot` içindedir.
+
+## Kaynaklar
+
+- Godot 4.7.2, Windows x86_64, resmî indirme: https://godotengine.org/download/windows/ . Windows Authenticode imzası `Valid`, imzalayan Prehensile Tales B.V. Motor MIT lisanslıdır.
+- Poly Haven: asfalt, tuğla, beton ve gökyüzü — CC0. Tam dosya bağlantıları `game/assets/sources.json` içinde. https://polyhaven.com/license
+- Yeni araç geometrisi, Togg'un resmî T10X katalog ve görsellerine referansla bu oyun için oluşturuldu: https://www.togg.com.tr/t10x . Üretici CAD modeli değildir.
+- Önceki Car Concept dosyası ve lisansı `game/assets/CarConcept-README.md` içinde korunur; yeni sürüm bu modeli kullanmaz.
+- Öğrenme bilgileri önceki Rota 81 Edirne başlangıç setinden aktarılmıştır. Genel kaynak: https://www.kulturportali.gov.tr/turkiye/edirne . Ayrıntılı içerik denetimi tamamlanmış sayılmamalıdır.
+
+## Geliştirme
+
+Kaynak: `game/project.godot`, `game/main.gd`, `game/world.gd`, `game/togg.gd`, `game/landmarks.gd`. Durak içeriği: `game/stops.json`.
+Başlatıcı taşınabilir Godot çalıştırıcısını doğrudan oyun modunda açar; ayrı Windows dışa aktarımı değildir.
+Statik ilkel geometriler malzeme ve 35 metrelik hücrelere göre birleştirilir; özel kubbe ve kemer ağları ile çarpışmalar korunur.
+
+Başsız kontroller: çalışma klasöründe `runtime/Godot_v4.7.2-stable_win64_console.exe --headless --path game -- --self-test`.
+Görüntü kontrolü: `--capture` araç, sokak, tarihî yapılar, köprüler, harita ve menü görüntülerini `work/` altında kaydeder ve uygulamayı kapatır.

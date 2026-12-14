@@ -1,0 +1,20 @@
+runtime/
+work/
+game/.godot/
+game/progress.json
+
+# Godot motoru ayrıca indirilir; kişisel kayıtlar paylaşılmaz
+*.log
+*.tmp
+game/progress.json*
+game/export_templates/
+game/feature_profiles/
+game/script_templates/
+game/text_editor_themes/
+
+# Eski sürümden kalan, oyunun kullanmadığı model
+game/assets/CarConcept*
+
+# Edge TTS ile üretilen sesler: yeniden dağıtım hakkı belirsiz, depoda yok
+game/assets/narration/*.mp3
+game/assets/narration/*.mp3.import

@@ -1,0 +1,115 @@
+{
+  "city": {
+    "id": 22,
+    "name": "Edirne",
+    "region": "Marmara",
+    "food": "Edirne tava ciğeri",
+    "famous": "Kırkpınar güreşleri",
+    "landmark": "Selimiye Camii",
+    "history": "Mimar Sinan'ın eseri dört minaresi ve büyük merkezî kubbesiyle tanınır.",
+    "geo": "Meriç ve Tunca nehirlerinin çevresinde, Türkiye'nin Avrupa kesimindedir.",
+    "kind": "mosque"
+  },
+  "questions": [
+    {
+      "text": "Edirne coğrafyasını hangi cümle anlatıyor?",
+      "answer": "Meriç ve Tunca nehirlerinin çevresinde, Türkiye'nin Avrupa kesimindedir.",
+      "choices": [
+        "Hasan Dağı ve Ihlara Vadisi ilin önemli yer şekilleridir.",
+        "Meriç ve Tunca nehirlerinin çevresinde, Türkiye'nin Avrupa kesimindedir.",
+        "Karadeniz kıyısı ile iç kesim dağları arasında uzanır.",
+        "Karadeniz kıyısından güneye doğru dağlar hızla yükselir."
+      ]
+    },
+    {
+      "text": "Gezi defterinde “Kırkpınar güreşleri” hangi ilde kaydedildi?",
+      "answer": "Edirne",
+      "choices": [
+        "Bilecik",
+        "Çorum",
+        "Bitlis",
+        "Edirne"
+      ]
+    },
+    {
+      "text": "“Meriç ve Tunca nehirlerinin çevresinde, Türkiye'nin Avrupa kesimindedir.” bilgisi hangi il durağında öğretildi?",
+      "answer": "Edirne",
+      "choices": [
+        "Edirne",
+        "Bursa",
+        "İzmir",
+        "Bitlis"
+      ]
+    },
+    {
+      "text": "Selimiye Camii hakkında hangi bilgi doğru?",
+      "answer": "Mimar Sinan'ın eseri dört minaresi ve büyük merkezî kubbesiyle tanınır.",
+      "choices": [
+        "Pamukkale yanındaki antik kent, tiyatrosu ve nekropolüyle tanınır.",
+        "Karamanoğulları dönemi medresesi taş işçiliği ve avlulu planıyla tanınır.",
+        "Atatürk'ü at üzerinde gösteren anıt Millî Mücadele hatırasını yaşatır.",
+        "Mimar Sinan'ın eseri dört minaresi ve büyük merkezî kubbesiyle tanınır."
+      ]
+    },
+    {
+      "text": "Edirne gezisindeki tarihî durağın adı ne?",
+      "answer": "Selimiye Camii",
+      "choices": [
+        "Karatepe-Aslantaş",
+        "İzmit Saat Kulesi",
+        "Çapanoğlu Camii",
+        "Selimiye Camii"
+      ]
+    },
+    {
+      "text": "Edirne durağında hangi yöresel lezzeti öğrendin?",
+      "answer": "Edirne tava ciğeri",
+      "choices": [
+        "Çibörek",
+        "Kayseri mantısı",
+        "Bıldırcın kebabı",
+        "Edirne tava ciğeri"
+      ]
+    },
+    {
+      "text": "Edirne hangi ürün veya kültürel değerle tanınıyor?",
+      "answer": "Kırkpınar güreşleri",
+      "choices": [
+        "Ağrı Dağı",
+        "Aşçılık",
+        "Kırkpınar güreşleri",
+        "Muş lalesi"
+      ]
+    },
+    {
+      "text": "Edirne hangi coğrafi bölgede?",
+      "answer": "Marmara",
+      "choices": [
+        "Güneydoğu Anadolu",
+        "Marmara",
+        "Karadeniz",
+        "Ege"
+      ]
+    },
+    {
+      "text": "Selimiye Camii hangi ilde bulunur?",
+      "answer": "Edirne",
+      "choices": [
+        "Tokat",
+        "Düzce",
+        "Edirne",
+        "Ankara"
+      ]
+    },
+    {
+      "text": "Edirne ilinin plaka kodu hangisidir?",
+      "answer": "22",
+      "choices": [
+        "80",
+        "78",
+        "17",
+        "22"
+      ]
+    }
+  ]
+}
