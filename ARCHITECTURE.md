@@ -8,7 +8,7 @@
 
 `--self-test` beş yapının gerçek giriş açıklığından karakterle iki yönlü geçişi, zemini ve yan duvar çarpışmasını da kontrol eder. `--capture --capture-interiors` sokak ile beş iç mekânın görüntülerini üretir.
 
-Modeller fotoğraflar ve mimari açıklamalardan üretilmiş özgün **dış cephe çalışmalarıdır**. Rölöve, üretici CAD verisi veya fotogrametri kullanılmadı. Ayırt edici öğeler ayrı modellendi; bütün ölçüler, süslemeler ve iç mekânlar birebir yeniden üretilmiş değildir. Yol ağı ve uzaklıklar oyun için düzenlendi. Alan yaklaşık 640 × 1.110 oyun metresidir; gerçek Edirne haritası değildir.
+Modeller fotoğraflar ve mimari açıklamalardan üretilmiş özgün **dış cephe çalışmalarıdır**. Rölöve, üretici CAD verisi veya fotogrametri kullanılmadı. Ayırt edici öğeler ayrı modellendi; bütün ölçüler, süslemeler ve iç mekânlar birebir yeniden üretilmiş değildir. 15 Aralık'tan beri şehir planı gerçek Edirne'ye dayanır: sokaklar, Tunca ve Meriç OpenStreetMap verisinden `tools/make_edirne_layout.py` ile üretilir (`game/edirne_layout.json`, `game/edirne_height.bin`). Eski şehir gerçek oranının 0,45'iyle, dış mahalleler daha sıkıştırılarak yerleştirilir; alan yaklaşık 1,7 × 1,5 km'dir. Yapılar gerçek konumlarından çıkar ve birbirine girmesin diye bir miktar aralanır; bu yüzden sıralamaları doğru, aralarındaki uzaklıklar yaklaşıktır. Selimiye'nin bulunduğu tepe ve nehir ovaları temsilî bir yükseklik modelidir, ölçülmüş kot değildir. Eski şehirde konut sokakları, dışarıda yalnızca ana yollar tutulur; evler ve ağaçlar sokak boylarına otomatik dizilir.
 
 Fotoğraflar `work/references/` altında çalışma referansı olarak tutulur; oyuna kaplama olarak kopyalanmadı. Geometriler `game/togg.gd` ve `game/landmarks.gd` içinde üretildi.
 

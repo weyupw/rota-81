@@ -1,32 +1,44 @@
 extends RefCounted
+## Street graph of the real Edirne plan plus the hand-built street at the start.
 var nodes: Array[Vector2]=[]
 var edges: Array[Vector2i]=[]
+var index: Dictionary={}
+var height: Callable
 
 func point(p: Vector2) -> int:
-	var i := nodes.find(p)
-	if i>=0: return i
-	nodes.append(p)
+	var key := Vector2(snappedf(p.x,0.01),snappedf(p.y,0.01))
+	if index.has(key): return index[key]
+	index[key]=nodes.size()
+	nodes.append(key)
 	return nodes.size()-1
 
-func edge(a: Vector2,b: Vector2) -> void:
-	edges.append(Vector2i(point(a),point(b)))
+func line(a: Vector2,b: Vector2) -> void:
+	# Short pieces let a route follow the ground over the hill.
+	var count := maxi(1,ceili(a.distance_to(b)/8.0))
+	for i in range(count):
+		var p := a.lerp(b,float(i)/count)
+		var q := b if i==count-1 else a.lerp(b,float(i+1)/count)
+		if p.distance_to(q)>0.01: edges.append(Vector2i(point(p),point(q)))
 
-func _init() -> void:
-	var xs := [-280.0,-140.0,0.0,140.0,280.0]
-	var zs := [-475.0,-345.0,-220.0,-100.0,54.0,180.0]
-	for x in xs:
-		for j in range(zs.size()-1): edge(Vector2(x,zs[j]),Vector2(x,zs[j+1]))
-	for z in zs:
-		for j in range(xs.size()-1): edge(Vector2(xs[j],z),Vector2(xs[j+1],z))
+func _init(world: Node3D) -> void:
+	height=world.height_at
+	for road in world.layout.roads:
+		var pts: Array=road.points
+		for i in range(pts.size()-1): line(Vector2(pts[i][0],pts[i][1]),Vector2(pts[i+1][0],pts[i+1][1]))
+	var end: float=world.layout.district[1]-6
+	line(Vector2(0,-end),Vector2(0,-62))
+	line(Vector2(0,-62),Vector2(0,54))
+	line(Vector2(0,54),Vector2(0,end))
 	for side in [-1,1]:
-		edge(Vector2(0,54),Vector2(side*68,54))
-		edge(Vector2(side*68,54),Vector2(side*68,-62))
-		edge(Vector2(side*68,-62),Vector2(0,-62))
-		edge(Vector2(side*68,54),Vector2(side*68,180))
-		edge(Vector2(side*68,180),Vector2(0,180))
-	edge(Vector2(0,180),Vector2(0,420))
-	edge(Vector2(-285,420),Vector2(0,420))
-	edge(Vector2(0,420),Vector2(285,420))
+		line(Vector2(0,-62),Vector2(side*68,-62))
+		line(Vector2(side*68,-62),Vector2(side*91,-62))
+		line(Vector2(0,54),Vector2(side*68,54))
+		line(Vector2(side*68,54),Vector2(side*91,54))
+		line(Vector2(side*68,-62),Vector2(side*68,54))
+
+func ground(p: Vector2) -> float:
+	# Rivers are the only ground below zero; there the route runs on a bridge deck.
+	return maxf(height.call(p.x,p.y),0.0)+0.12
 
 func attach(graph: AStar2D,p: Vector2,id: int) -> Vector2:
 	var best := INF
@@ -46,6 +58,7 @@ func attach(graph: AStar2D,p: Vector2,id: int) -> Vector2:
 
 func route(from: Vector3,to: Vector3) -> PackedVector3Array:
 	var graph := AStar2D.new()
+	graph.reserve_space(nodes.size()+2)
 	for i in range(nodes.size()): graph.add_point(i,nodes[i])
 	for e in edges: graph.connect_points(e.x,e.y)
 	var a := Vector2(from.x,from.z)
@@ -60,6 +73,6 @@ func route(from: Vector3,to: Vector3) -> PackedVector3Array:
 			graph.connect_points(first,last)
 			break
 	var result := PackedVector3Array([from])
-	for p in graph.get_point_path(first,last): result.append(Vector3(p.x,0.12,p.y))
+	for p in graph.get_point_path(first,last): result.append(Vector3(p.x,ground(p),p.y))
 	result.append(to)
 	return result

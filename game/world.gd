@@ -2,11 +2,15 @@ extends Node3D
 
 const LandmarkScript = preload("res://landmarks.gd")
 var landmarks: RefCounted
-var road_x: Array[float] = [-280.0,-140.0,0.0,140.0,280.0]
-var road_z: Array[float] = [-475.0,-345.0,-220.0,-100.0,54.0,180.0]
+var layout: Dictionary
+var heights := PackedFloat32Array()
+var grid_n := 0
+var grid_step := 5.0
+var grid_half := 900.0
 var mats: Dictionary = {}
 var stops: Array[Dictionary] = []
 var static_count: int = 0
+var merged_count := 0
 var material_cache: Dictionary = {}
 var model_cache: Dictionary = {}
 var tree_spots: Array = [[],[]]
@@ -97,16 +101,20 @@ func _ready() -> void:
 	mats.glass = solid(Color("1e3542"),0.17,0.65)
 	mats.wood = solid(Color("594333"))
 	mats.leaf = solid(Color("4c5d2f"))
+	load_layout()
 	build_roads()
 	build_district()
-	build_expansion()
-	build_river()
+	build_stalls()
+	build_city()
+	merge_static_geometry()
 	landmarks = LandmarkScript.new(self)
 	landmarks.build()
+	build_forecourts()
 	build_stops()
 	build_street_atmosphere()
 	merge_static_geometry()
 	# These bring their own meshes, so they are added after the merge.
+	build_ground()
 	plant_trees()
 	build_environment()
 	build_hills()
@@ -127,7 +135,7 @@ func merge_static_geometry() -> void:
 		if instance.mesh is ArrayMesh:
 			continue
 		var material: Material=instance.material_override
-		var cell := Vector2i(floori(instance.global_position.x/35),floori(instance.global_position.z/35))
+		var cell := Vector2i(floori(instance.global_position.x/90),floori(instance.global_position.z/90))
 		var key := str(material.get_instance_id())+":"+str(cell)
 		if not groups.has(key):
 			var tool := SurfaceTool.new()
@@ -136,12 +144,21 @@ func merge_static_geometry() -> void:
 			groups[key]=tool
 		var tool: SurfaceTool=groups[key]
 		tool.append_from(instance.mesh,0,global_transform.affine_inverse()*instance.global_transform)
-		instance.mesh=null
+		# Free the emptied node so large cities stay within the renderer's object limit.
+		var holder := instance.get_parent()
+		if instance.get_child_count()>0:
+			var keep := Node3D.new()
+			holder.add_child(keep)
+			keep.transform=instance.transform
+			for child in instance.get_children(): child.reparent(keep)
+		holder.remove_child(instance)
+		instance.free()
 	for key in groups:
 		var combined := MeshInstance3D.new()
 		combined.mesh=groups[key].commit()
+		combined.visibility_range_end=1400
 		add_child(combined)
-	print("District batches: ",found.size()," -> ",groups.size())
+	merged_count+=found.size()
 
 func model_mesh(id: String) -> Mesh:
 	# Blender models are exported by tools/make_models.py.
@@ -184,6 +201,9 @@ func build_dynamic_sky() -> void:
 	sky3d.tod.day=20
 	set_hour(hour)
 	sky3d.sun_energy=1.35
+	if sky3d.sky!=null:
+		sky3d.sky.fog_density=0.0003 # The real-size city needs a longer view.
+		sky3d.sky.fog_end=3000
 	sky3d.ambient_energy=0.75
 	sky3d.camera_exposure=1.15
 	sky3d.sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
@@ -197,6 +217,140 @@ func build_dynamic_sky() -> void:
 	env.glow_enabled=true
 	get_viewport().screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA
 
+func load_layout() -> void:
+	# The real Edirne plan, prepared by tools/make_edirne_layout.py from OpenStreetMap.
+	layout=JSON.parse_string(FileAccess.get_file_as_string("res://edirne_layout.json"))
+	grid_n=int(layout.grid.n)
+	grid_step=layout.grid.step
+	grid_half=layout.grid.half
+	var raw := FileAccess.get_file_as_bytes("res://edirne_height.bin")
+	heights.resize(grid_n*grid_n)
+	for i in range(grid_n*grid_n): heights[i]=raw.decode_u16(i*2)/1000.0-10.0
+
+func height_at(x: float,z: float) -> float:
+	var gx := clampf((x+grid_half)/grid_step,0.0,grid_n-1.001)
+	var gz := clampf((z+grid_half)/grid_step,0.0,grid_n-1.001)
+	var i := int(gx)
+	var j := int(gz)
+	var k := j*grid_n+i
+	return lerpf(lerpf(heights[k],heights[k+1],gx-i),lerpf(heights[k+grid_n],heights[k+grid_n+1],gx-i),gz-j)
+
+func build_city() -> void:
+	# Houses and trees follow the real streets; each house sits on its lowest corner.
+	for h in layout.houses:
+		var p := Vector2(h[0],h[1])
+		var low := INF
+		for c in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]:
+			var q: Vector2=p+Vector2(c.x*h[3]/2,c.y*h[4]/2).rotated(-h[2])
+			low=minf(low,height_at(q.x,q.y))
+		building(Vector3(p.x,low,p.y),h[3],h[4],int(h[5]),int(absf(p.x+p.y))%7,h[2])
+		if get_child_count()>400: merge_static_geometry()
+	for t in layout.trees: tree(Vector3(t[0],height_at(t[0],t[1]),t[1]),int(absf(t[0]*3+t[1])))
+
+func build_forecourts() -> void:
+	for id in layout.landmarks:
+		var spot: Dictionary=layout.landmarks[id]
+		var n: Node3D=landmarks.roots[id]
+		var start: float=spot.box[3]
+		var end: float=spot.stop[1]+6
+		if end-start<2: continue
+		var court := Node3D.new()
+		add_child(court)
+		court.position=n.position
+		court.rotation.y=n.rotation.y
+		box(court,Vector3(0,0.05,(start+end)/2),Vector3(clampf(spot.box[1]-spot.box[0],14,40),0.1,end-start),mats.paving)
+
+func build_ground() -> void:
+	var lawn := ShaderMaterial.new()
+	lawn.shader=load("res://grass.gdshader")
+	var n := grid_n
+	var chunk := 40
+	for cj in range(0,n-1,chunk):
+		for ci in range(0,n-1,chunk):
+			var w := mini(chunk,n-1-ci)+1
+			var d := mini(chunk,n-1-cj)+1
+			var verts := PackedVector3Array()
+			var normals := PackedVector3Array()
+			var index := PackedInt32Array()
+			for j in range(d):
+				for i in range(w):
+					var gi := ci+i
+					var gj := cj+j
+					verts.append(Vector3(-grid_half+gi*grid_step,heights[gj*n+gi],-grid_half+gj*grid_step))
+					var left: float=heights[gj*n+maxi(gi-1,0)]
+					var right: float=heights[gj*n+mini(gi+1,n-1)]
+					var up: float=heights[maxi(gj-1,0)*n+gi]
+					var down: float=heights[mini(gj+1,n-1)*n+gi]
+					normals.append(Vector3(left-right,2*grid_step,up-down).normalized())
+			for j in range(d-1):
+				for i in range(w-1):
+					var k := j*w+i
+					index.append_array([k,k+1,k+w,k+1,k+w+1,k+w])
+			var arrays := []
+			arrays.resize(Mesh.ARRAY_MAX)
+			arrays[Mesh.ARRAY_VERTEX]=verts
+			arrays[Mesh.ARRAY_NORMAL]=normals
+			arrays[Mesh.ARRAY_INDEX]=index
+			var mesh := ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+			var view := MeshInstance3D.new()
+			view.mesh=mesh
+			view.material_override=lawn
+			view.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # Gentle slopes need no self-shadow.
+			add_child(view)
+			var body := StaticBody3D.new()
+			add_child(body)
+			var shape := CollisionShape3D.new()
+			var faces: ConcavePolygonShape3D=mesh.create_trimesh_shape()
+			faces.backface_collision=true
+			shape.shape=faces
+			body.add_child(shape)
+	# Streets are draped over the ground; bridge decks carry them over the water.
+	var tools := {}
+	for road in layout.roads:
+		var material: Material=mats.paving if road.kind=="pedestrian" else mats.asphalt
+		if not tools.has(material):
+			tools[material]=SurfaceTool.new()
+			tools[material].begin(Mesh.PRIMITIVE_TRIANGLES)
+		ribbon(tools[material],road.points,road.width/2.0,0.07+road.width*0.004,true)
+	var water := SurfaceTool.new()
+	water.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for river in layout.rivers: ribbon(water,river.points,river.width/2.0+3,-2.2,false)
+	tools[solid(Color("527b78"),0.17,0.5)]=water
+	for material in tools:
+		var mi := MeshInstance3D.new()
+		mi.mesh=tools[material].commit()
+		mi.material_override=material
+		mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+
+func ribbon(tool: SurfaceTool,points: Array,half_width: float,lift: float,drape: bool) -> void:
+	var samples: Array[Vector2]=[]
+	for s in range(points.size()-1):
+		var a := Vector2(points[s][0],points[s][1])
+		var b := Vector2(points[s+1][0],points[s+1][1])
+		var count := maxi(1,ceili(a.distance_to(b)/(3.0 if drape else 8.0)))
+		for i in range(count): samples.append(a.lerp(b,float(i)/count))
+	samples.append(Vector2(points[-1][0],points[-1][1]))
+	for i in range(samples.size()-1):
+		var a: Vector2=samples[i]
+		var b: Vector2=samples[i+1]
+		if a.distance_to(b)<0.01: continue
+		var side: Vector2=(b-a).normalized().orthogonal()*half_width
+		var corners: Array[Vector3]=[]
+		var wet := false
+		for c in [a-side,a+side,b+side,b-side]:
+			var h: float=lift
+			if drape:
+				h=height_at(c.x,c.y)
+				wet=wet or h< -0.4
+				h+=lift
+			corners.append(Vector3(c.x,h,c.y))
+		if wet: continue
+		for k in [0,1,2,0,2,3]:
+			tool.set_normal(Vector3.UP)
+			tool.add_vertex(corners[k])
+
 func build_hills() -> void:
 	# Low Thracian ridges beyond the playable area; Edirne itself is a river plain.
 	if not ClassDB.class_exists("Terrain3D"): return
@@ -207,18 +361,16 @@ func build_hills() -> void:
 	noise.seed=22
 	noise.frequency=0.0028
 	var n := 512
-	var step := 4.0
+	var step := 8.0
 	var heights := Image.create_empty(n,n,false,Image.FORMAT_RF)
 	var tint := Image.create_empty(n,n,false,Image.FORMAT_RGBA8)
 	for x in n:
 		for y in n:
 			var p := Vector2(x-n/2.0,y-n/2.0)*step
-			var d: float=maxf(absf(p.x)-322,absf(p.y+5)-562)
-			var river: bool=absf(p.y-220)<32 or absf(p.y-340)<52
-			var bank: float=smoothstep(0,120,minf(absf(p.y-220)-30,absf(p.y-340)-50))
+			var d: float=maxf(absf(p.x),absf(p.y))-grid_half+2
+			var river := false
 			var h := -14.0
-			if d>0: h=-0.7+smoothstep(20,330,d)*(15+17*noise.get_noise_2d(p.x,p.y))*bank
-			if d>0 and river: h=-1.6
+			if d>0: h=-0.7+smoothstep(20,500,d)*(15+17*noise.get_noise_2d(p.x,p.y))
 			heights.set_pixel(x,y,Color(h,0,0,1))
 			var field: float=noise.get_noise_2d(p.x*5,p.y*5)
 			var color := Color(0.19,0.26,0.10).lerp(Color(0.36,0.33,0.16),clampf(field+0.45,0,1))
@@ -235,15 +387,23 @@ func build_hills() -> void:
 		box(self,Vector3(0,-1.5,side*2500),Vector3(2100,1,3000),fields)
 
 func plant_trees() -> void:
+	# Trees are grouped by area so distant groups are skipped while rendering.
 	for i in range(2):
-		var many := MultiMesh.new()
-		many.transform_format=MultiMesh.TRANSFORM_3D
-		many.mesh=model_mesh(["tree_a","tree_b"][i])
-		many.instance_count=tree_spots[i].size()
-		for k in range(tree_spots[i].size()): many.set_instance_transform(k,tree_spots[i][k])
-		var node := MultiMeshInstance3D.new()
-		node.multimesh=many
-		add_child(node)
+		var groups := {}
+		for spot in tree_spots[i]:
+			var key := Vector2i(floori(spot.origin.x/220),floori(spot.origin.z/220))
+			if not groups.has(key): groups[key]=[]
+			groups[key].append(spot)
+		for key in groups:
+			var many := MultiMesh.new()
+			many.transform_format=MultiMesh.TRANSFORM_3D
+			many.mesh=model_mesh(["tree_a","tree_b"][i])
+			many.instance_count=groups[key].size()
+			for k in range(groups[key].size()): many.set_instance_transform(k,groups[key][k])
+			var node := MultiMeshInstance3D.new()
+			node.multimesh=many
+			node.visibility_range_end=450
+			add_child(node)
 
 func build_static_sky() -> void:
 	var environment := WorldEnvironment.new()
@@ -266,7 +426,7 @@ func build_static_sky() -> void:
 	env.tonemap_exposure = 1.0
 	env.fog_enabled = true
 	env.fog_light_color = Color("a4b4b5")
-	env.fog_density = 0.00045
+	env.fog_density = 0.00022
 	if RenderingServer.get_current_rendering_method() == "forward_plus":
 		env.ssao_enabled = true
 		env.ssao_radius = 1.5
@@ -287,14 +447,8 @@ func build_static_sky() -> void:
 
 func build_roads() -> void:
 	var ground := surface("concrete_layers_02",Color("8a8871"),0.3)
-	var lawn := ShaderMaterial.new()
-	lawn.shader=load("res://grass.gdshader")
-	# Split terrain leaves real openings below both bridge decks.
-	box(self,Vector3(0,-0.4,-187.5),Vector3(640,0.8,755),lawn,true)
-	box(self,Vector3(0,-0.4,270),Vector3(640,0.8,40),lawn,true)
-	box(self,Vector3(0,-0.4,470),Vector3(640,0.8,160),lawn,true)
 	box(self,Vector3(0,0.004,0),Vector3(188,0.008,192),ground)
-	box(self,Vector3(0,-6,0),Vector3(640,1,1120),ground,true)
+	box(self,Vector3(0,-30,0),Vector3(2*grid_half,1,2*grid_half),ground,true)
 	box(self,Vector3(0,0.02,0),Vector3(13,0.05,208),mats.asphalt)
 	for z in [-62,54]:
 		box(self,Vector3(0,0.035,z),Vector3(182,0.05,12),mats.asphalt)
@@ -319,11 +473,9 @@ func build_roads() -> void:
 		for side in [-1,1]:
 			if abs(z-54) > 10 and abs(z+62) > 10:
 				streetlight(Vector3(side*7.6,0.26,z),side)
-	for x in [-319,319]:
-		box(self,Vector3(x,0.7,-5),Vector3(1,1.4,1110),mats.brick,true)
-	for z in [-559,549]:
-		box(self,Vector3(0,0.7,z),Vector3(638,1.4,1),mats.brick,true)
-	for spec in [[Vector3(-321,10,0),Vector3(1,20,1120)],[Vector3(321,10,0),Vector3(1,20,1120)],[Vector3(0,10,-561),Vector3(642,20,1)],[Vector3(0,10,551),Vector3(642,20,1)]]:
+	# Invisible walls keep visitors on the map.
+	var edge := grid_half-12
+	for spec in [[Vector3(-edge,20,0),Vector3(1,80,2*edge)],[Vector3(edge,20,0),Vector3(1,80,2*edge)],[Vector3(0,20,-edge),Vector3(2*edge,80,1)],[Vector3(0,20,edge),Vector3(2*edge,80,1)]]:
 		var wall := box(self,spec[0],spec[1],mats.white,true)
 		wall.visible=false
 
@@ -342,6 +494,7 @@ func building(pos: Vector3, width: float, depth: float, floors: int, variant: in
 	var colors := [Color("bfb6a1"),Color("a58f76"),Color("bfc0b3"),Color("a89c8e"),Color("c4af8a")]
 	var plaster := surface("concrete_layers_02",colors[variant%colors.size()],0.35)
 	box(root,Vector3(0,height/2,0),Vector3(width,height,depth),plaster,true)
+	box(root,Vector3(0,-2.0,0),Vector3(width,4.0,depth),mats.brick) # Plinth for sloping streets.
 	box(root,Vector3(0,0.45,depth/2+0.03),Vector3(width,0.9,0.14),mats.brick)
 	for f in range(floors+1):
 		box(root,Vector3(0,f*3.15+0.10,depth/2+0.08),Vector3(width+0.1,0.15,0.25),mats.white)
@@ -422,6 +575,21 @@ func build_district() -> void:
 			for dx in [-0.21,0.21]:
 				cylinder(self,Vector3(-9.1+dx,0.45,z+dz),0.025,0.4,mats.metal)
 
+func build_stalls() -> void:
+	# Food/craft shop displays beside the original walking street.
+	for spec in [[Vector3(-10,0.3,-5),"TAVA CİĞERİ"],[Vector3(-10,0.3,28),"BADEM EZMESİ"],[Vector3(10,0.3,28),"MİS MEYVE SABUNU"]]:
+		box(self,spec[0]+Vector3(0,0.45,0),Vector3(1.5,0.9,1.7),mats.wood,true)
+		for i in range(5):
+			var fruit := SphereMesh.new()
+			fruit.radius=0.12
+			fruit.height=0.23
+			var mesh := MeshInstance3D.new()
+			mesh.mesh=fruit
+			mesh.material_override=solid([Color("973c32"),Color("d9b557"),Color("689344")][i%3])
+			add_child(mesh)
+			mesh.position=spec[0]+Vector3((i%2)*0.35-0.15,1.02,(i/2)*0.3-0.3)
+		text3d(self,spec[1],spec[0]+Vector3(0,2.3,0),45,Color("f1e2bc"))
+
 func tree(pos: Vector3, variant: int) -> void:
 	# Vary turn and size from the position so every run looks the same.
 	var turn: float=fposmod(pos.x*1.7+pos.z*2.3,TAU)
@@ -439,72 +607,6 @@ func bench(pos: Vector3, angle: float) -> void:
 	for x in [-0.65,0.65]:
 		box(root,Vector3(x,0.23,0.25),Vector3(0.08,0.46,0.6),mats.metal)
 
-func road(a: Vector2,b: Vector2,width: float=12.0) -> void:
-	var midpoint := (a+b)*0.5
-	var vertical := absf(a.x-b.x)<0.1
-	var length := a.distance_to(b)
-	box(self,Vector3(midpoint.x,0.035,midpoint.y),Vector3(width,0.05,length) if vertical else Vector3(length,0.05,width),mats.asphalt)
-	for distance in range(8,int(length)-6,9):
-		var p := a.lerp(b,float(distance)/length)
-		var junction := false
-		for x in road_x:
-			for z in road_z:
-				if p.distance_to(Vector2(x,z))<9: junction=true
-		if not junction: box(self,Vector3(p.x,0.07,p.y),Vector3(0.13,0.012,3.6) if vertical else Vector3(3.6,0.012,0.13),mats.white)
-
-func build_expansion() -> void:
-	for x in road_x: road(Vector2(x,-490),Vector2(x,180))
-	for z in road_z: road(Vector2(-290,z),Vector2(290,z))
-	road(Vector2(-68,54),Vector2(-68,180))
-	road(Vector2(68,54),Vector2(68,180))
-	road(Vector2(0,180),Vector2(0,190),8)
-	road(Vector2(0,250),Vector2(0,290),8)
-	road(Vector2(0,390),Vector2(0,490),8)
-	road(Vector2(-285,420),Vector2(285,420))
-	# Promenades and forecourts stay flush at road entrances.
-	for spec in [[Vector3(70,0.06,-362),Vector3(105,0.12,28)],[Vector3(70,0.06,-115),Vector3(105,0.12,22)],[Vector3(-210,0.06,-235),Vector3(105,0.12,22)],[Vector3(-210,0.06,-362),Vector3(110,0.12,26)],[Vector3(-70,0.06,-373),Vector3(48,0.12,48)],[Vector3(-130,0.06,435),Vector3(115,0.12,25)],[Vector3(210,0.06,41),Vector3(95,0.12,18)],[Vector3(-210,0.06,37),Vector3(70,0.12,26)]]:
-		box(self,spec[0],spec[1],mats.paving)
-	for x in [-280,280]:
-		for z in range(-454,171,38):
-			streetlight(Vector3(x+9,0,z),1)
-			tree(Vector3(x+15,0,z+10),abs(z))
-	for x in [-132,-8,8,132]:
-		for z in [-457,-437,-317,-237,-200,-120]:
-			tree(Vector3(x,0,z),abs(z))
-	for x in [-260,-190,-120,-50,30,100,170,240]:
-		for z in [263,400]: tree(Vector3(x,0,z),abs(x))
-	# A few perimeter houses frame the landmarks without obscuring their approaches.
-	for x in [-300,300]:
-		for z in [-420,-380,-300,-260,-170,-130]:
-			building(Vector3(x,0,z),18,15,2,abs(z),PI/2 if x<0 else -PI/2)
-	# Residential streets connect the old neighbourhood to the heritage blocks.
-	for side in [-1,1]:
-		for z in [-80,-48,-16,16,90,127,158]:
-			building(Vector3(side*112,0,z),18,17,2+(abs(z)%3),abs(z),side*PI/2,"EDİRNE EVLERİ" if z==90 else "")
-		for x in [36,68,100,170,220,268]:
-			building(Vector3(side*x,0,145),19,17,2,abs(x),PI)
-	for x in [-250,-180,-110,-40,40,110,180,250]:
-		tree(Vector3(x,0,173),abs(x))
-		bench(Vector3(x+4,0,174),PI)
-	# Each heritage approach has a legible street sign.
-	for p in [Vector3(9,0,-340),Vector3(-131,0,-215),Vector3(149,0,49),Vector3(9,0,170)]:
-		cylinder(self,p+Vector3(0,1.9,0),0.07,3.8,mats.metal)
-		box(self,p+Vector3(0,3.4,0),Vector3(4.8,0.8,0.12),solid(Color("405444")))
-		text3d(self,"EDİRNE  ·  M: HARİTA",p+Vector3(0,3.4,0.08),45,Color("f1e2bc"))
-	# Food/craft shop displays beside the original walking street.
-	for spec in [[Vector3(-10,0.3,-5),"TAVA CİĞERİ"],[Vector3(-10,0.3,28),"BADEM EZMESİ"],[Vector3(10,0.3,28),"MİS MEYVE SABUNU"]]:
-		box(self,spec[0]+Vector3(0,0.45,0),Vector3(1.5,0.9,1.7),mats.wood,true)
-		for i in range(5):
-			var fruit := SphereMesh.new()
-			fruit.radius=0.12
-			fruit.height=0.23
-			var mesh := MeshInstance3D.new()
-			mesh.mesh=fruit
-			mesh.material_override=solid([Color("973c32"),Color("d9b557"),Color("689344")][i%3])
-			add_child(mesh)
-			mesh.position=spec[0]+Vector3((i%2)*0.35-0.15,1.02,(i/2)*0.3-0.3)
-		text3d(self,spec[1],spec[0]+Vector3(0,2.3,0),45,Color("f1e2bc"))
-
 func build_street_atmosphere() -> void:
 	# Keep the driving lanes and the 1.5 m pedestrian strip next to the kerb clear.
 	for side in [-1,1]:
@@ -518,16 +620,6 @@ func build_street_atmosphere() -> void:
 			box(self,Vector3(side*10.7,1.03,z),Vector3(0.08,1.3,0.85),mats.wood)
 			var board := text3d(self,"KAHVE\nÇAY · SİMİT",Vector3(side*10.64,1.13,z),22,Color("eee1c5"))
 			board.rotation.y=-side*PI/2
-	# A small shaded sitting area next to the Selimiye approach.
-	for x in [40,99]:
-		bench(Vector3(x,0.12,-360),0)
-		cylinder(self,Vector3(x+2,0.57,-360),0.32,0.9,mats.metal)
-		var parasol := Node3D.new()
-		add_child(parasol)
-		parasol.position=Vector3(x,0.12,-365)
-		cylinder(parasol,Vector3(0,1.55,0),0.045,3.1,mats.wood)
-		cylinder(parasol,Vector3(0,2.85,0),2.1,0.6,solid(Color("c6ad7e")),0.15)
-		cylinder(parasol,Vector3(0,0.85,0),0.85,0.1,mats.wood)
 	# Drain grates and utility covers sit flush with the road.
 	for z in [-31,12,80]:
 		for side in [-1,1]:
@@ -535,37 +627,46 @@ func build_street_atmosphere() -> void:
 			for i in range(6): box(self,Vector3(side*6,0.088,z-0.32+i*0.13),Vector3(0.35,0.008,0.025),solid(Color("101a1e")))
 		cylinder(self,Vector3(2,0.075,z+4),0.38,0.015,mats.metal)
 
-func build_river() -> void:
-	var water := solid(Color("527b78"),0.17,0.5)
-	for spec in [[220.0,60.0],[340.0,100.0]]:
-		box(self,Vector3(0,-3.15,spec[0]),Vector3(638,0.1,spec[1]),water)
-		for side in [-1,1]:
-			var z: float=spec[0]+side*(spec[1]/2)
-			for x in [-164,164]:
-				box(self,Vector3(x,-1.8,z),Vector3(310,3.6,1.4),mats.brick,true)
-				box(self,Vector3(x,0.1,z+side*3),Vector3(310,0.2,5.5),mats.paving)
-				box(self,Vector3(x,0.8,z+side*0.5),Vector3(310,1.6,0.18),mats.metal,true).visible=false
-				box(self,Vector3(x,1.35,z+side*0.5),Vector3(310,0.06,0.06),mats.metal)
-			for x in range(-310,311,6):
-				if abs(x)>9: cylinder(self,Vector3(x,0.7,z+side*0.5),0.04,1.3,mats.metal)
-
 func build_stops() -> void:
 	var data: Array=JSON.parse_string(FileAccess.get_file_as_string("res://stops.json"))
 	for i in range(data.size()):
 		var stop: Dictionary=data[i].duplicate(true)
 		stop.position=Vector3(stop.position[0],0.3,stop.position[1])
+		stop.angle=0.0
+		if landmarks.roots.has(stop.id):
+			stop.position=near_landmark(stop.id,stop_offset(stop.id))+Vector3(0,0.3,0)
+			stop.angle=landmarks.roots[stop.id].rotation.y
 		stop.topic=i
 		stops.append(stop)
-	stops.append({"id":"checkpoint","name":"Polis kontrolü","position":Vector3(20,0.3,420),"topic":-1,"category":"checkpoint"})
+	# The police checkpoint stands on the Karaağaç side of the Meriç bridge.
+	stops.append({"id":"checkpoint","name":"Polis kontrolü","position":near_landmark("meric",[20,80])+Vector3(0,0.3,0),"angle":landmarks.roots.meric.rotation.y,"topic":-1,"category":"checkpoint"})
 	for i in range(stops.size()):
 		var stop: Dictionary=stops[i]
-		var p: Vector3=stop.position
-		cylinder(self,p+Vector3(0,0.6,0),0.06,1.2,mats.metal)
-		box(self,p+Vector3(0,1.5,0),Vector3(2.5,1,0.12),solid(Color("24443d")))
-		text3d(self,stop.name,p+Vector3(0,1.62,0.08),32,Color("efdfb7"))
-		text3d(self,"%02d  ·  E: KEŞFET"%(i+1),p+Vector3(0,1.30,0.08),22,Color("caab6e"))
+		var sign := Node3D.new()
+		add_child(sign)
+		sign.position=stop.position
+		sign.rotation.y=stop.angle
+		cylinder(sign,Vector3(0,0.6,0),0.06,1.2,mats.metal)
+		box(sign,Vector3(0,1.5,0),Vector3(2.5,1,0.12),solid(Color("24443d")))
+		text3d(sign,stop.name,Vector3(0,1.62,0.08),32,Color("efdfb7"))
+		text3d(sign,"%02d  ·  E: KEŞFET"%(i+1),Vector3(0,1.30,0.08),22,Color("caab6e"))
 		# Back-side text lets visitors approach from either direction.
-		var back := text3d(self,stop.name,p+Vector3(0,1.6,-0.08),32,Color("efdfb7"))
+		var back := text3d(sign,stop.name,Vector3(0,1.6,-0.08),32,Color("efdfb7"))
 		back.rotation.y=PI
-	box(self,Vector3(26,1.5,429),Vector3(5,3,5),solid(Color("d0d5ce")),true)
-	text3d(self,"POLİS",Vector3(26,2.6,426.4),75,Color("254766")).rotation.y=PI
+	var police := Node3D.new()
+	add_child(police)
+	police.position=near_landmark("meric",[26,89])
+	police.rotation.y=landmarks.roots.meric.rotation.y
+	box(police,Vector3(0,1.5,0),Vector3(5,3,5),solid(Color("d0d5ce")),true)
+	text3d(police,"POLİS",Vector3(0,2.6,-2.6),75,Color("254766")).rotation.y=PI
+
+func stop_offset(id: String) -> Array:
+	if layout.landmarks.has(id): return layout.landmarks[id].stop
+	for spec in layout.bridges:
+		if spec.id==id: return spec.stop
+	return [0,0]
+
+func near_landmark(id: String,offset: Array) -> Vector3:
+	# A point in the landmark's own frame, measured in metres.
+	var n: Node3D=landmarks.roots[id]
+	return n.position+Basis(Vector3.UP,n.rotation.y)*Vector3(offset[0],0,offset[1])

@@ -10,6 +10,7 @@ var dome_count: Dictionary={}
 var minaret_count: Dictionary={}
 var bridge_arches: Dictionary={}
 var interiors: Array[Dictionary]=[]
+var roots: Dictionary={}
 const InteriorScript = preload("res://heritage_interiors.gd")
 
 func _init(world: Node3D) -> void:
@@ -28,6 +29,12 @@ func root(id: String,pos: Vector3,scale_factor: float=1.0) -> Node3D:
 	w.add_child(n)
 	n.position=pos
 	n.scale=Vector3.ONE*scale_factor
+	if w.layout.landmarks.has(id):
+		# Real location from edirne_layout.json; the entrance faces its street.
+		var spot: Dictionary=w.layout.landmarks[id]
+		n.position=Vector3(spot.pos[0],spot.height,spot.pos[1])
+		n.rotation.y=spot.angle
+	roots[id]=n
 	return n
 
 func quad(t: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,d: Vector3) -> void:
@@ -377,8 +384,12 @@ func synagogue() -> void:
 		var roof: MeshInstance3D=w.box(n,Vector3(side*7,15.5,-1),Vector3(15,0.25,43),lead)
 		roof.rotation.z=-side*0.26
 
-func bridge(id: String,z: float,length: float,arches: int) -> void:
-	var n := root(id,Vector3(0,0,z))
+func bridge(spec: Dictionary) -> void:
+	var id: String=spec.id
+	var length: float=spec.length
+	var arches: int=int(spec.arches)
+	var n := root(id,Vector3(spec.pos[0],0,spec.pos[1]))
+	n.rotation.y=spec.angle
 	w.box(n,Vector3(0,-0.28,0),Vector3(10,0.56,length+4),stone,true)
 	w.box(n,Vector3(0,0.025,0),Vector3(8,0.05,length+4),w.mats.paving)
 	var span: float=length/arches
@@ -408,7 +419,6 @@ func bridge(id: String,z: float,length: float,arches: int) -> void:
 
 func station() -> void:
 	var n := root("karaagac",Vector3(-130,0,470))
-	n.rotation.y=PI
 	var warm: Material=w.solid(Color("d5bf9c"))
 	facade(n,80,19,10.8,warm)
 	for side in [-1,1]:
@@ -464,7 +474,6 @@ func build() -> void:
 	bazaar()
 	caravan()
 	synagogue()
-	bridge("tunca",220,60,10)
-	bridge("meric",340,100,12)
+	for spec in w.layout.bridges: bridge(spec)
 	station()
 	arena()

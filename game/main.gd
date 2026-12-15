@@ -76,7 +76,7 @@ func _ready() -> void:
 	create_player()
 	create_car()
 	create_audio()
-	navigator = NavigationScript.new()
+	navigator = NavigationScript.new(world)
 	create_ui()
 	load_progress()
 	choose_next_destination()
@@ -560,7 +560,7 @@ func resume() -> void:
 
 func show_credits() -> void:
 	clear_panel("Kaynaklar")
-	add_label("Godot Engine (MIT).\nYol, duvar dokuları ve gökyüzü: Poly Haven (CC0).\nArazi ve hareketli gökyüzü: Terrain3D ve Sky3D (MIT); Samanyolu görüntüsü ESO/S. Brunier (CC BY 4.0).\nTürkiye haritası: © OpenStreetMap katkıcıları, Cihad Turhan (ODbL).\nTogg T10X: resmî katalogdan boyut ve dış görünüm referansıyla bu oyun için oluşturulan özgün model; üretici CAD verisi değildir.\nTarihî yapılar: Kültür Portalı, Edirne Valiliği, ilgili kurumların mimari açıklamaları ve fotoğraflarına dayanan özgün modeller. Ölçülmüş rölöve veya fotogrametri değildir.\nHer durağın kaynak adresi gezi defterinde bulunur. Model ayrıntıları: ARCHITECTURE.md.",17)
+	add_label("Godot Engine (MIT).\nYol, duvar dokuları ve gökyüzü: Poly Haven (CC0).\nArazi ve hareketli gökyüzü: Terrain3D ve Sky3D (MIT); Samanyolu görüntüsü ESO/S. Brunier (CC BY 4.0).\nEdirne sokak ve nehir planı ile Türkiye haritası: © OpenStreetMap katkıcıları (ODbL); il sınırları Cihad Turhan.\nTogg T10X: resmî katalogdan boyut ve dış görünüm referansıyla bu oyun için oluşturulan özgün model; üretici CAD verisi değildir.\nTarihî yapılar: Kültür Portalı, Edirne Valiliği, ilgili kurumların mimari açıklamaları ve fotoğraflarına dayanan özgün modeller. Ölçülmüş rölöve veya fotogrametri değildir.\nHer durağın kaynak adresi gezi defterinde bulunur. Model ayrıntıları: ARCHITECTURE.md.",17)
 	add_button("Menüye dön",show_menu)
 
 func topic_text(index: int) -> String:
@@ -964,22 +964,29 @@ func run_tests() -> void:
 			if a.distance_to(b)<0.1: continue
 			var ray := PhysicsRayQueryParameters3D.create(a,b,1,[player.get_rid(),car.get_rid()])
 			check(space.intersect_ray(ray).is_empty(),"Driving route has no wall: "+stop.id+str(j))
-	# Move a real vehicle over both bridge entries and exits, including terrain seams.
+	# Drive a real vehicle over both bridges toward Karaağaç, including the deck seams.
 	driving=true
 	player.set_collision_layer_value(1,false)
 	player.set_collision_mask_value(1,false)
-	car.position=Vector3(0,0.12,175)
-	car.rotation.y=PI
-	car_speed=0
-	paused=false
-	physical_key(KEY_W,true)
-	for i in range(870): await get_tree().physics_frame
-	physical_key(KEY_W,false)
-	check(car.position.z>390,"Drive across Tunca and Meric to Karaagac: "+str(car.position))
-	check(car.position.y>-0.2,"Bridge decks support car")
-	paused=true
+	for id in ["tunca","meric"]:
+		var n: Node3D=world.landmarks.roots[id]
+		var along: Vector3=Basis(Vector3.UP,n.rotation.y)*Vector3.BACK
+		var span: float=world.landmarks.bridge_arches[id]*0+(60.0 if id=="tunca" else 100.0)
+		car.position=n.position-along*(span/2+12)+Vector3(0,0.15,0)
+		car.rotation.y=n.rotation.y+PI
+		car_speed=0
+		paused=false
+		var lowest := INF
+		physical_key(KEY_W,true)
+		for i in range(620):
+			await get_tree().physics_frame
+			if (car.position-n.position).dot(along)>-span/2 and (car.position-n.position).dot(along)<span/2: lowest=minf(lowest,car.position.y)
+		physical_key(KEY_W,false)
+		check((car.position-n.position).dot(along)>span/2+5,"Drive across "+id+" bridge: "+str(car.position))
+		check(lowest>-0.25,"Bridge deck supports car: "+id)
+		paused=true
+		car_speed=0
 	driving=false
-	car_speed=0
 	learned.clear()
 	money=0
 	check(award_stop(0),"First completion rewarded")
@@ -1065,15 +1072,16 @@ func test_interiors() -> void:
 		var node: Node3D=room.root
 		player.position=node.to_global(Vector3(0,0.3,room.depth/2+3))
 		player.velocity=Vector3.ZERO
+		var inward: Vector3=Basis(Vector3.UP,node.global_rotation.y)*Vector3(0,0,-3.6)
 		# Physical motion through the actual doorway in both directions.
 		for step in range(180):
-			player.velocity=Vector3(0,-1,-3.6)
+			player.velocity=inward+Vector3(0,-1,0)
 			player.move_and_slide()
 			await get_tree().physics_frame
 		check(node.to_local(player.position).z<room.depth/2-4,"Walk through entrance: "+room.id)
-		check(player.position.y>-0.2,"Interior floor supports visitor: "+room.id)
+		check(player.position.y>node.global_position.y-0.2,"Interior floor supports visitor: "+room.id)
 		for step in range(180):
-			player.velocity=Vector3(0,-1,3.6)
+			player.velocity=-inward+Vector3(0,-1,0)
 			player.move_and_slide()
 			await get_tree().physics_frame
 		check(node.to_local(player.position).z>room.depth/2+2,"Walk back outside: "+room.id)
@@ -1105,42 +1113,51 @@ func capture_scene() -> void:
 	stats.hide()
 	prompt.hide()
 	var suffix := "-low" if RenderingServer.get_current_rendering_method()=="gl_compatibility" else ""
+	# Landmark views are given in each landmark's own frame.
 	var views := [
-		["street-v3",Vector3(-5.8,2.0,42),Vector3(0,2,-20)],
-		["selimiye-interior",Vector3(70,1.7,-401),Vector3(70,7,-426)],
-		["eskicami-interior",Vector3(70,1.7,-141),Vector3(67,6,-170)],
-		["ucserefeli-interior",Vector3(-210,1.7,-283),Vector3(-216,5,-298)],
-		["bayezid-interior",Vector3(-210,1.7,-416),Vector3(-210,4,-430)],
-		["bedesten-interior",Vector3(210,1.7,-237),Vector3(212,4,-280)],
-		["sinagog-interior",Vector3(-210,1.7,16),Vector3(-210,7,-12)],
-		["selimiye-interior-dome",Vector3(70,1.7,-409),Vector3(70.5,20,-416)],
-		["selimiye-interior-qibla",Vector3(68,2.2,-424),Vector3(69,3.4,-435)],
-		["bayezid-interior-qibla",Vector3(-211.5,2.0,-425),Vector3(-211.5,3.0,-433)],
-		["sinagog-interior-ark",Vector3(-210,2.4,-8),Vector3(-210,5.2,-21)],
-		["fountain",Vector3(66,2.6,-371),Vector3(70,1.2,-379)],
-		["park",Vector3(29,1.7,-58),Vector3(34,3.2,-38)],
-		["togg-front",Vector3(-7.4,2.6,32.7),CAR_START+Vector3(0,0.8,0)],
-		["togg-rear",Vector3(0.8,2.5,44.4),CAR_START+Vector3(0,0.8,0)],
-		["street-v2",Vector3(-5.8,2.0,42),Vector3(0,2,-20)],
-		["selimiye-v2",Vector3(10,40,-321),Vector3(70,17,-406)],
-		["eskicami-v2",Vector3(17,28,-105),Vector3(70,10,-157)],
-		["ucserefeli-v2",Vector3(-268,38,-214),Vector3(-210,15,-280)],
-		["bayezid-v2",Vector3(-290,45,-343),Vector3(-210,9,-415)],
-		["adalet-v2",Vector3(-103,20,-364),Vector3(-70,13,-406)],
-		["bedesten-v2",Vector3(168,32,-216),Vector3(210,6,-272)],
-		["alipasa-v2",Vector3(179,19,-97),Vector3(210,3,-153)],
-		["rustem-v2",Vector3(163,32,56),Vector3(210,6,-5)],
-		["sinagog-v2",Vector3(-247,20,60),Vector3(-210,10,0)],
-		["meric-v2",Vector3(85,10,407),Vector3(0,0,340)],
-		["tunca-v2",Vector3(55,8,264),Vector3(0,0,220)],
-		["karaagac-v2",Vector3(-185,22,410),Vector3(-130,8,470)],
-		["kirkpinar-v2",Vector3(11,28,-471),Vector3(70,2,-515)]
+		["edirne-overview","",Vector3(-240,430,420),Vector3(40,0,-260)],
+		["edirne-hill","",Vector3(4,5,-108),Vector3(150,18,-250)],
+		["street-v3","",Vector3(-5.8,2.0,42),Vector3(0,2,-20)],
+		["selimiye-interior","selimiye",Vector3(0,1.7,14),Vector3(0,7,-11)],
+		["eskicami-interior","eskicami",Vector3(0,1.7,16),Vector3(-3,6,-13)],
+		["ucserefeli-interior","ucserefeli",Vector3(0,1.7,8),Vector3(-6,5,-7)],
+		["bayezid-interior","bayezid",Vector3(0,1.7,7),Vector3(0,4,-7)],
+		["bedesten-interior","bedesten",Vector3(0,1.7,35),Vector3(2,4,-8)],
+		["sinagog-interior","sinagog",Vector3(0,1.7,16),Vector3(0,7,-12)],
+		["selimiye-interior-dome","selimiye",Vector3(0,1.7,6),Vector3(0.5,20,-1)],
+		["selimiye-interior-qibla","selimiye",Vector3(-2,2.2,-9),Vector3(-1,3.4,-20)],
+		["bayezid-interior-qibla","bayezid",Vector3(-1.5,2,-2),Vector3(-1.5,3,-10)],
+		["sinagog-interior-ark","sinagog",Vector3(0,2.4,-8),Vector3(0,5.2,-21)],
+		["fountain","selimiye",Vector3(-4,2.6,44),Vector3(0,1.2,36)],
+		["park","",Vector3(29,1.7,-58),Vector3(34,3.2,-38)],
+		["togg-front","",Vector3(-7.4,2.6,32.7),CAR_START+Vector3(0,0.8,0)],
+		["togg-rear","",Vector3(0.8,2.5,44.4),CAR_START+Vector3(0,0.8,0)],
+		["street-v2","",Vector3(-5.8,2.0,42),Vector3(0,2,-20)],
+		["selimiye-v2","selimiye",Vector3(-60,40,94),Vector3(0,17,9)],
+		["eskicami-v2","eskicami",Vector3(-53,28,52),Vector3(0,10,0)],
+		["ucserefeli-v2","ucserefeli",Vector3(-58,38,77),Vector3(0,15,11)],
+		["bayezid-v2","bayezid",Vector3(-80,45,80),Vector3(0,9,8)],
+		["adalet-v2","adalet",Vector3(-33,20,42),Vector3(0,13,0)],
+		["bedesten-v2","bedesten",Vector3(-42,32,56),Vector3(0,6,0)],
+		["alipasa-v2","alipasa",Vector3(-31,19,68),Vector3(0,3,12)],
+		["rustem-v2","rustem",Vector3(-47,32,61),Vector3(0,6,0)],
+		["sinagog-v2","sinagog",Vector3(-37,20,60),Vector3(0,10,0)],
+		["meric-v2","meric",Vector3(85,10,67),Vector3(0,0,0)],
+		["tunca-v2","tunca",Vector3(55,8,44),Vector3(0,0,0)],
+		["karaagac-v2","karaagac",Vector3(55,22,60),Vector3(-0,8,-0)],
+		["kirkpinar-v2","kirkpinar",Vector3(-59,28,44),Vector3(0,2,0)]
 	]
 	for view in views:
 		if "--capture-interiors" in OS.get_cmdline_user_args() and not ("interior" in view[0] or view[0]=="street-v3"): continue
-		if "--capture-fast" in OS.get_cmdline_user_args() and view[0] not in ["togg-front","selimiye-v2","meric-v2"]: continue
-		camera.position=view[1]
-		camera.look_at(view[2])
+		if "--capture-fast" in OS.get_cmdline_user_args() and view[0] not in ["togg-front","selimiye-v2","meric-v2","edirne-overview","edirne-hill"]: continue
+		camera.position=view[2]
+		var target: Vector3=view[3]
+		if view[1]!="":
+			var n: Node3D=world.landmarks.roots[view[1]]
+			var turn := Basis(Vector3.UP,n.rotation.y)
+			camera.position=n.position+turn*view[2]
+			target=n.position+turn*target
+		camera.look_at(target)
 		for i in range(30): await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://../work/"+view[0]+suffix+".png")

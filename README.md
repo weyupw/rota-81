@@ -80,6 +80,13 @@ Ses dosyaları lisans belirsizliği nedeniyle depoda yoktur; onlar olmadan rehbe
 
 ## Bu sürüm
 
+### 15 Aralık: gerçek Edirne planı
+
+- Izgara şeklindeki oyun şehri kaldırıldı. Sokaklar, Tunca ve Meriç artık OpenStreetMap verisinden geliyor (`python tools/make_edirne_layout.py`).
+- Yapılar gerçek yerlerinde: Selimiye tepede; Eski Cami, Bedesten, Rüstem Paşa, Ali Paşa ve Üç Şerefeli eski çarşı çevresinde; II. Bayezid Külliyesi ve Darüşşifa Tunca'nın karşı yakasında; Kırkpınar ve Adalet Kasrı Sarayiçi'nde; Karaağaç Garı Tunca ve Meriç köprülerinin ötesinde.
+- Selimiye'ye doğru yükselen hafif bir yamaç ve düz nehir ovaları var. Nehri geçen her gerçek yolda taş köprü bulunuyor.
+- Eski şehir gerçek oranında, dış mahalleler sıkıştırılmış; yapılar çakışmasın diye biraz aralandı. Yükseklikler temsilîdir.
+
 ### 14 Aralık: gökyüzü, arazi, Blender modelleri ve Türkiye haritası
 
 - Sky3D ile hareketli bulutlar ve gerçek güneş konumu geldi. Menüden sabah, öğleden sonra ve akşamüstü seçilebilir. Düşük grafik modu eski sabit gökyüzünü kullanır.

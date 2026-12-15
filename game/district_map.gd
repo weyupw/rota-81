@@ -26,13 +26,13 @@ func _gui_input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	if game==null or game.player==null: return
-	center=Vector2(0,-5) if overview else Vector2(game.player.position.x,game.player.position.z)
-	zoom=minf(size.x/660,size.y/1140) if overview else 0.85
+	center=Vector2(-55,-75) if overview else Vector2(game.player.position.x,game.player.position.z)
+	zoom=minf(size.x/1700,size.y/1480) if overview else 0.85
 	draw_style_box(panel_style(),Rect2(Vector2.ZERO,size))
-	for spec in [[220.0,60.0],[340.0,100.0]]:
-		draw_rect(Rect2(projected(Vector2(-320,spec[0]-spec[1]/2)),Vector2(640,spec[1])*zoom),Color("355d64"))
-	for e in game.navigator.edges:
-		draw_line(projected(game.navigator.nodes[e.x]),projected(game.navigator.nodes[e.y]),Color("647169"),maxf(2,8*zoom))
+	var view := Rect2(center-size/2/zoom,size/zoom).grow(30)
+	if outlines.is_empty(): prepare(game.world.layout)
+	for line in outlines:
+		if view.intersects(line.box): draw_polyline(PackedVector2Array(Array(line.points).map(projected)),line.color,maxf(line.least,line.width*zoom))
 	if game.route_points.size()>1:
 		for i in range(game.route_points.size()-1):
 			var a: Vector3=game.route_points[i]
@@ -58,6 +58,22 @@ func _draw() -> void:
 	draw_string(font,Vector2(10,20),"EDİRNE  ·  KUZEY ↑" if overview else "M · HARİTA",HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color("ecdfbb"))
 	if not overview:
 		draw_string(font,Vector2(10,size.y-12),"Sarı: rota  ·  Yeşil: tamamlandı",HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("c9d4ca"))
+
+var outlines: Array=[]
+
+func prepare(layout: Dictionary) -> void:
+	# Rivers and streets of the real plan, each with its bounding box for quick skipping.
+	var district: float=layout.district[1]-6
+	var lines: Array=[]
+	for river in layout.rivers: lines.append([river.points,river.width,Color("355d64"),1.5])
+	for road in layout.roads: lines.append([road.points,road.width*0.8,Color("647169"),1.0])
+	for spec in [[[0,-district],[0,district]],[[-91,-62],[91,-62]],[[-91,54],[91,54]],[[-68,-62],[-68,54]],[[68,-62],[68,54]]]: lines.append([spec,9.0,Color("647169"),1.0])
+	for item in lines:
+		var points := PackedVector2Array()
+		for p in item[0]: points.append(Vector2(p[0],p[1]))
+		var box := Rect2(points[0],Vector2.ZERO)
+		for p in points: box=box.expand(p)
+		outlines.append({"points":points,"box":box,"width":item[1],"color":item[2],"least":item[3]})
 
 func panel_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()

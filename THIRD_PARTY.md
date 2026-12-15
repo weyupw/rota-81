@@ -6,6 +6,7 @@ The MIT license covers the code only. These files keep their own licenses.
 | --- | --- | --- |
 | `game/assets/heritage/*.jpg` | 36 Wikimedia Commons photographs, credited one by one in [CREDITS.md](game/assets/heritage/CREDITS.md) | Mostly CC BY-SA 4.0; also CC BY-SA 2.0/2.5, CC BY 2.0 and CC0 |
 | `game/assets/asphalt_02*`, `brick_wall_001*`, `concrete_layers_02*`, `sky.hdr` | Poly Haven, see [sources.json](game/assets/sources.json) | CC0 |
+| `game/edirne_layout.json`, `game/edirne_height.bin` | Edirne streets and rivers © OpenStreetMap contributors, reshaped for the game with `tools/make_edirne_layout.py` | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `game/provinces.json` | Province outlines © OpenStreetMap contributors, GeoJSON by [Cihad Turhan](https://github.com/cihadturhan/tr-geojson), simplified with `tools/make_provinces.py` | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `game/addons/terrain_3d` | [Terrain3D 1.1.0](https://github.com/TokisanGames/Terrain3D), desktop libraries only | MIT |
 | `game/addons/sky_3d` | [Sky3D 2.1.0](https://github.com/TokisanGames/Sky3D) | MIT; Milky Way panorama by [ESO/S. Brunier](https://www.eso.org/public/images/eso0932a/), CC BY 4.0, used in original and modified forms |
