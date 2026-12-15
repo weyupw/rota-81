@@ -86,6 +86,7 @@ Ses dosyaları lisans belirsizliği nedeniyle depoda yoktur; onlar olmadan rehbe
 - Yapılar gerçek yerlerinde: Selimiye tepede; Eski Cami, Bedesten, Rüstem Paşa, Ali Paşa ve Üç Şerefeli eski çarşı çevresinde; II. Bayezid Külliyesi ve Darüşşifa Tunca'nın karşı yakasında; Kırkpınar ve Adalet Kasrı Sarayiçi'nde; Karaağaç Garı Tunca ve Meriç köprülerinin ötesinde.
 - Selimiye'ye doğru yükselen hafif bir yamaç ve düz nehir ovaları var. Nehri geçen her gerçek yolda taş köprü bulunuyor.
 - Eski şehir gerçek oranında, dış mahalleler sıkıştırılmış; yapılar çakışmasın diye biraz aralandı. Yükseklikler temsilîdir.
+- Araba fiziği: araba yokuşta yola göre eğiliyor, tepeden çıkınca yerçekimiyle iniyor; köprü uçları yola bağlı, yamaçlar en fazla %18 eğimle sınırlı.
 
 ### 14 Aralık: gökyüzü, arazi, Blender modelleri ve Türkiye haritası
 

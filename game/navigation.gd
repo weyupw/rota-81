@@ -25,7 +25,7 @@ func _init(world: Node3D) -> void:
 	for road in world.layout.roads:
 		var pts: Array=road.points
 		for i in range(pts.size()-1): line(Vector2(pts[i][0],pts[i][1]),Vector2(pts[i+1][0],pts[i+1][1]))
-	var end: float=world.layout.district[1]-6
+	var end: float=world.layout.district[1]-12
 	line(Vector2(0,-end),Vector2(0,-62))
 	line(Vector2(0,-62),Vector2(0,54))
 	line(Vector2(0,54),Vector2(0,end))

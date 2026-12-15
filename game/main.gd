@@ -36,6 +36,7 @@ var third_person: bool = false
 var driving: bool = false
 var car_speed: float = 0.0
 var steering: float = 0.0
+var car_fall := 0.0
 var odometer: float = 0.0
 var walked: float = 0.0
 var paused: bool = true
@@ -159,7 +160,8 @@ func collect_meshes(root: Node, result: Array[MeshInstance3D]) -> void:
 func create_car() -> void:
 	car = CharacterBody3D.new()
 	car.name = "Vehicle"
-	car.floor_snap_length = 0.4
+	car.floor_snap_length = 1.2
+	car.floor_max_angle = deg_to_rad(40)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(1.886,1.676,4.599)
@@ -312,8 +314,20 @@ func drive_tick(delta: float) -> void:
 		car_speed = move_toward(car_speed,0,delta*(0.5+absf(car_speed)*0.04))
 	# Bicycle steering: the yaw depends on wheelbase and actual signed speed.
 	car.rotation.y += car_speed/2.8*tan(steering)*delta/(1+absf(car_speed)*0.06)
-	var direction: Vector3 = (togg.get_node("Front").global_position-togg.get_node("Rear").global_position).normalized()
-	car.velocity = direction*car_speed+Vector3(0,-1,0)
+	var direction: Vector3 = Vector3(sin(car.rotation.y+PI),0,cos(car.rotation.y+PI))
+	# Follow the slope on the ground; fall with real gravity after a crest.
+	var ground := Vector3.UP
+	if car.is_on_floor():
+		ground=car.get_floor_normal()
+		direction=(direction-ground*direction.dot(ground)).normalized()
+		car_fall=-2.0
+	else:
+		car_fall=maxf(car_fall-22.0*delta,-40.0)
+	car.velocity = direction*car_speed+Vector3(0,car_fall,0)
+	# The body leans with the road; the collision box stays upright.
+	var lean: Vector3=car.global_basis.inverse()*ground
+	car_visual.rotation.x=lerp_angle(car_visual.rotation.x,atan2(lean.z,lean.y),delta*8)
+	car_visual.rotation.z=lerp_angle(car_visual.rotation.z,atan2(-lean.x,lean.y),delta*8)
 	var old := car.position
 	car.move_and_slide()
 	odometer += old.distance_to(car.position)
@@ -986,6 +1000,34 @@ func run_tests() -> void:
 		check(lowest>-0.25,"Bridge deck supports car: "+id)
 		paused=true
 		car_speed=0
+	# Climb and descend the old-town slope: the car must keep its wheels on the ground.
+	for lane in [[Vector3(193,0,-308),2.26],[Vector3(116,0,-232),-1.03],[Vector3(-32,0,-238),0.05]]:
+		var start: Vector3=lane[0]
+		car.position=Vector3(start.x,world.height_at(start.x,start.z)+0.9,start.z)
+		car.rotation.y=lane[1]
+		car_speed=0
+		paused=false
+		var highest := 0.0
+		physical_key(KEY_W,true)
+		for i in range(300):
+			await get_tree().physics_frame
+			if i>30: highest=maxf(highest,car.position.y-world.height_at(car.position.x,car.position.z))
+		physical_key(KEY_W,false)
+		check(highest<2.2,"Car stays on the slope: "+str(start)+" clearance "+str(snappedf(highest,0.01)))
+		paused=true
+		car_speed=0
+	# Leaving a crest at speed: gravity must bring the car back down within a second.
+	car.position=Vector3(193,world.height_at(193,-308)+4.5,-308)
+	car.rotation.y=2.26
+	car_speed=12
+	paused=false
+	physical_key(KEY_W,true)
+	for i in range(60): await get_tree().physics_frame
+	physical_key(KEY_W,false)
+	var landed: float=car.position.y-world.height_at(car.position.x,car.position.z)
+	check(landed<1.6,"Car lands after a crest: "+str(snappedf(landed,0.01)))
+	paused=true
+	car_speed=0
 	driving=false
 	learned.clear()
 	money=0
@@ -1143,13 +1185,14 @@ func capture_scene() -> void:
 		["rustem-v2","rustem",Vector3(-47,32,61),Vector3(0,6,0)],
 		["sinagog-v2","sinagog",Vector3(-37,20,60),Vector3(0,10,0)],
 		["meric-v2","meric",Vector3(85,10,67),Vector3(0,0,0)],
+		["tunca-end","tunca",Vector3(-12,8,-62),Vector3(0,0,25)],
 		["tunca-v2","tunca",Vector3(55,8,44),Vector3(0,0,0)],
 		["karaagac-v2","karaagac",Vector3(55,22,60),Vector3(-0,8,-0)],
 		["kirkpinar-v2","kirkpinar",Vector3(-59,28,44),Vector3(0,2,0)]
 	]
 	for view in views:
 		if "--capture-interiors" in OS.get_cmdline_user_args() and not ("interior" in view[0] or view[0]=="street-v3"): continue
-		if "--capture-fast" in OS.get_cmdline_user_args() and view[0] not in ["togg-front","selimiye-v2","meric-v2","edirne-overview","edirne-hill"]: continue
+		if "--capture-fast" in OS.get_cmdline_user_args() and view[0] not in ["togg-front","selimiye-v2","meric-v2","edirne-overview","edirne-hill","tunca-end"]: continue
 		camera.position=view[2]
 		var target: Vector3=view[3]
 		if view[1]!="":

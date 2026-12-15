@@ -242,7 +242,7 @@ def attach(p, candidates, name):
 
 
 # The hand-built street joins the surrounding streets at six points and links them inside.
-district_ports = [(0, -DISTRICT[1] + 6), (0, DISTRICT[1] - 6), (-91, -62), (91, -62), (-91, 54), (91, 54)]
+district_ports = [(0, -DISTRICT[1] + 12), (0, DISTRICT[1] - 12), (-91, -62), (91, -62), (-91, 54), (91, 54)]
 for i, p in enumerate(district_ports):
     attach(p, [m for m in graph if not isinstance(m, tuple)], ("port", i))
     if i:
@@ -308,6 +308,31 @@ def simplify(line, tolerance=1.5):
 
 for r in roads:
     r["points"] = simplify(r["points"])
+
+
+def snap_to_bridge(line, b):
+    """Runs a street exactly along a bridge deck so both ends meet the road."""
+    axis = (math.sin(b["angle"]), math.cos(b["angle"]))
+    half = b["length"] / 2
+    if not any(length(sub(b["pos"], closest(b["pos"], p, q))) < 10 for p, q in zip(line, line[1:])):
+        return line
+    ends = [sub(b["pos"], mul(axis, half)), add(b["pos"], mul(axis, half))]
+    on_deck = [i for i, p in enumerate(line) if abs(dot(sub(p, b["pos"]), axis)) <= half + 1
+               and abs(sub(p, b["pos"])[0] * axis[1] - sub(p, b["pos"])[1] * axis[0]) < 25]
+    if on_deck:
+        i0, i1 = min(on_deck), max(on_deck)
+    else:
+        k = min(range(len(line) - 1), key=lambda k: length(sub(b["pos"], closest(b["pos"], line[k], line[k + 1]))))
+        i0, i1 = k + 1, k
+    before = line[i0 - 1] if i0 > 0 else line[i0]
+    if length(sub(ends[1], before)) < length(sub(ends[0], before)):
+        ends.reverse()
+    return line[:i0] + ends + line[i1 + 1:]
+
+
+for r in roads:
+    for b in bridges:
+        r["points"] = snap_to_bridge(r["points"], b)
 
 # Every kept street that crosses a river gets a stone bridge along its own direction.
 for u in main:
@@ -419,7 +444,31 @@ pads = [((0.0, 0.0), 0.0, (-DISTRICT[0], DISTRICT[0], -DISTRICT[1], DISTRICT[1])
 for s in sites.values():
     x0, x1, z0, z1 = s["box"]
     pads.append((s["pos"], s["angle"], (x0 - 6, x1 + 6, z0 - 6, max(z1, s["stop"][1]) + 8), ground(s["pos"], nearest_wet(s["pos"])), 30.0))
-heights = []
+# Neighbouring flat sites may differ in level only as much as a gentle street can climb.
+def pad_radius(p):
+    x0, x1, z0, z1 = p[2]
+    return max(-x0, x1, -z0, z1)
+
+
+for _ in range(200):
+    moved = False
+    for a in range(len(pads)):
+        for b in range(a + 1, len(pads)):
+            pa, pb = pads[a], pads[b]
+            gap = length(sub(pa[0], pb[0])) - pad_radius(pa) - pad_radius(pb) + 60
+            allowed = 0.12 * max(gap, 0.0)
+            diff = pa[3] - pb[3]
+            if abs(diff) > allowed + 0.01:
+                shift = (abs(diff) - allowed) / 2 * (1 if diff > 0 else -1)
+                if a == 0:  # The starting district stays at street level.
+                    pads[b] = pb[:3] + (pb[3] + 2 * shift,) + pb[4:]
+                else:
+                    pads[a] = pa[:3] + (pa[3] - shift,) + pa[4:]
+                    pads[b] = pb[:3] + (pb[3] + shift,) + pb[4:]
+                moved = True
+    if not moved:
+        break
+heights, fixed = [], []
 for j in range(N):
     for i in range(N):
         p = (-HALF + i * STEP, -HALF + j * STEP)
@@ -434,9 +483,50 @@ for j in range(N):
                 best = (weight, level)
         if best:
             h += (best[1] - h) * best[0]
-        if river < 0:
-            h = min(h, -4.5 * min(1.0, -river / 6))
         heights.append(h)
+        fixed.append(river < 0 or (best is not None and best[0] >= 0.999))
+# Relax the ground between flat sites so slopes stay drivable.
+for _ in range(70):
+    nxt = heights[:]
+    for j in range(1, N - 1):
+        row = j * N
+        for i in range(1, N - 1):
+            k = row + i
+            if not fixed[k]:
+                nxt[k] = (heights[k - 1] + heights[k + 1] + heights[k - N] + heights[k + N]) * 0.25
+    heights = nxt
+# Cap the grade at 18 % so a car never meets a step it cannot climb.
+rise = 0.18 * STEP
+for sweep in range(300):
+    changed = 0
+    rows = range(1, N - 1) if sweep % 2 == 0 else range(N - 2, 0, -1)
+    for j in rows:
+        row = j * N
+        for i in (range(1, N - 1) if sweep % 2 == 0 else range(N - 2, 0, -1)):
+            k = row + i
+            if fixed[k] and wet[k] >= 0:
+                continue
+            around = (heights[k - 1], heights[k + 1], heights[k - N], heights[k + N])
+            h = min(max(heights[k], max(around) - rise), min(around) + rise)
+            if abs(h - heights[k]) > 0.005:
+                heights[k] = h
+                changed += 1
+    if not changed:
+        break
+print("grade limit sweeps:", sweep + 1, "still changing:", changed)
+for k in range(N * N):
+    j, i = divmod(k, N)
+    if wet[k] < 0:
+        heights[k] = min(heights[k], -4.5 * min(1.0, -wet[k] / 6))
+    elif wet[k] < 6:
+        heights[k] = min(heights[k], 0.0)  # River banks stay level with the bridge decks.
+steep = 0
+for j in range(N - 1):
+    for i in range(N - 1):
+        k = j * N + i
+        if wet[k] > 2 and max(abs(heights[k + 1] - heights[k]), abs(heights[k + N] - heights[k])) / STEP > 0.15:
+            steep += 1
+print("cells steeper than 15%:", steep)
 (ROOT / "game" / "edirne_height.bin").write_bytes(struct.pack("<%dH" % len(heights), *(round((h + 10) * 1000) for h in heights)))
 for s in sites.values():
     s["height"] = round(next(p[3] for p in pads if p[0] is s["pos"]), 2)

@@ -63,7 +63,7 @@ var outlines: Array=[]
 
 func prepare(layout: Dictionary) -> void:
 	# Rivers and streets of the real plan, each with its bounding box for quick skipping.
-	var district: float=layout.district[1]-6
+	var district: float=layout.district[1]-12
 	var lines: Array=[]
 	for river in layout.rivers: lines.append([river.points,river.width,Color("355d64"),1.5])
 	for road in layout.roads: lines.append([road.points,road.width*0.8,Color("647169"),1.0])
