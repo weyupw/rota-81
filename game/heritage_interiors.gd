@@ -59,6 +59,7 @@ func build(landmarks: RefCounted,n: Node3D,width: float,depth: float,height: flo
 			"eskicami": old_mosque(n,width,depth)
 			"ucserefeli": three_balconies(n,width,depth)
 			"bayezid": bayezid(n,width,depth)
+		iznik_tiles(n,width,depth)
 		mihrab(n,depth)
 		minbar(n,Vector3(-5.5,0,-depth/2+1.2))
 	lighting(n,width,depth,height)
@@ -109,6 +110,8 @@ func carpet(n: Node3D,width: float,depth: float) -> void:
 	m.shader=preload("res://heritage_carpet.gdshader")
 	m.set_shader_parameter("color",{"bayezid":Color("6d150f"),"selimiye":Color("84200c"),"ucserefeli":Color("741409")}.get(room_id,Color("7c180c")))
 	m.set_shader_parameter("border_color",{"bayezid":Color("24343c"),"ucserefeli":Color("2c2210")}.get(room_id,Color("141b33")))
+	# World xz turned into the hall frame, so every prayer row points at the mihrab.
+	m.set_shader_parameter("facing",n.global_rotation.y if n.is_inside_tree() else n.rotation.y)
 	w.box(n,Vector3(0,0.025,0),Vector3(width-1.7,0.035,depth-1.7),m)
 
 func lining(n: Node3D,width: float,depth: float,height: float) -> void:
@@ -567,3 +570,18 @@ func ark(n: Node3D,z: float,gold: Material) -> void:
 	var glow := OmniLight3D.new(); n.add_child(glow)
 	glow.position=Vector3(0,6.0,z+4.5); glow.omni_range=10; glow.light_energy=0.6*lamp
 	glow.light_color=Color("ffe0b4"); glow.shadow_enabled=false
+
+func iznik_tiles(n: Node3D,width: float,depth: float) -> void:
+	# Iznik tile revetment: Selimiye's qibla wall is tiled to window height, Üç Şerefeli
+	# keeps tiled panels and lunettes, Eski Cami and II. Bayezid only frame the mihrab.
+	var reach: float={"selimiye":width/2-2.0,"ucserefeli":width/2-3.0}.get(room_id,4.6)
+	var top: float={"selimiye":4.4,"ucserefeli":3.4}.get(room_id,2.6)
+	for side in [-1,1]:
+		var inner: float=12.8 if room_id=="selimiye" else 3.0 # clear of the mihrab frame and existing panels
+		if reach<=inner: continue
+		var x: float=side*(inner+reach)/2
+		w.box(n,Vector3(x,top/2+0.3,-depth/2+0.86),Vector3(reach-inner,top,0.05),tile)
+		w.box(n,Vector3(x,top+0.36,-depth/2+0.9),Vector3(reach-inner+0.2,0.12,0.12),marble)
+		if room_id in ["selimiye","ucserefeli"]:
+			# Tiled side walls next to the qibla corner.
+			w.box(n,Vector3(side*(width/2-0.86),top/2+0.3,-depth/2+6),Vector3(0.05,top,9.0),tile)

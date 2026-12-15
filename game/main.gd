@@ -37,6 +37,10 @@ var driving: bool = false
 var car_speed: float = 0.0
 var steering: float = 0.0
 var car_fall := 0.0
+var car_touching := false
+var riding_train := false
+var train_speed := 0.0
+var train_heading := 1.0
 var odometer: float = 0.0
 var walked: float = 0.0
 var paused: bool = true
@@ -164,10 +168,18 @@ func create_car() -> void:
 	car.floor_max_angle = deg_to_rad(40)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(1.886,1.676,4.599)
+	# The body box rides above the wheels; a ball under the middle carries the car,
+	# so it rests on slopes and kerbs at its centre the way the wheels would.
+	shape.size = Vector3(1.886,1.0,4.599)
 	collision.shape = shape
-	collision.position.y = 0.838
+	collision.position.y = 1.2
 	car.add_child(collision)
+	var wheels := CollisionShape3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 0.7
+	wheels.shape = ball
+	wheels.position.y = 0.7
+	car.add_child(wheels)
 	add_child(car)
 	car.position = CAR_START
 	car_visual = Node3D.new()
@@ -259,6 +271,8 @@ func _physics_process(delta: float) -> void:
 	if not paused:
 		if driving:
 			drive_tick(delta)
+		elif riding_train:
+			train_tick(delta)
 		else:
 			walk_tick(delta)
 		save_timer += delta
@@ -308,8 +322,8 @@ func drive_tick(delta: float) -> void:
 	if Input.is_action_pressed("jump"):
 		car_speed = move_toward(car_speed,0,delta*18)
 	elif throttle != 0:
-		var acceleration := 10.0 if car_speed*throttle<0 else 4.8
-		car_speed = clampf(car_speed+throttle*acceleration*delta,-6.0,19.4)
+		var acceleration := 10.0 if car_speed*throttle<0 else 6.5
+		car_speed = clampf(car_speed+throttle*acceleration*delta,-8.0,33.4)
 	else:
 		car_speed = move_toward(car_speed,0,delta*(0.5+absf(car_speed)*0.04))
 	# Bicycle steering: the yaw depends on wheelbase and actual signed speed.
@@ -322,20 +336,37 @@ func drive_tick(delta: float) -> void:
 		direction=(direction-ground*direction.dot(ground)).normalized()
 		car_fall=-2.0
 	else:
-		car_fall=maxf(car_fall-22.0*delta,-40.0)
+		car_fall=maxf(car_fall-32.0*delta,-50.0) # Firm gravity: a jump ends quickly, not floating.
 	car.velocity = direction*car_speed+Vector3(0,car_fall,0)
 	# The body leans with the road; the collision box stays upright.
 	var lean: Vector3=car.global_basis.inverse()*ground
 	car_visual.rotation.x=lerp_angle(car_visual.rotation.x,atan2(lean.z,lean.y),delta*8)
 	car_visual.rotation.z=lerp_angle(car_visual.rotation.z,atan2(-lean.x,lean.y),delta*8)
+	# Climb kerbs and low steps instead of stopping dead against them.
+	if car.is_on_floor() and absf(car_speed)>0.3:
+		var ahead: Vector3=Vector3(direction.x,0,direction.z).normalized()*signf(car_speed)*0.3
+		var bump := KinematicCollision3D.new()
+		var probe: Transform3D=car.global_transform.translated(Vector3(0,0.08,0)) # clear of the road surface
+		if car.test_move(probe,ahead,bump) and absf(bump.get_normal().y)<0.8:
+			var lift := Vector3(0,0.42,0)
+			if not car.test_move(probe.translated(lift),ahead):
+				car.position+=lift
+				car_visual.position.y-=lift.y
+	car_visual.position.y=move_toward(car_visual.position.y,0.0,delta*3.0)
 	var old := car.position
 	car.move_and_slide()
 	odometer += old.distance_to(car.position)
 	togg.animate(car_speed,steering,delta,Input.is_action_pressed("jump") or car_speed*throttle<0)
-	if car.get_slide_collision_count()>0:
-		for i in range(car.get_slide_collision_count()):
-			if absf(car.get_slide_collision(i).get_normal().y)<0.5:
-				car_speed *= 0.35
+	# A wall costs speed by how squarely it is hit, once per impact; glancing hits slide along.
+	var touching := false
+	for i in range(car.get_slide_collision_count()):
+		var normal: Vector3=car.get_slide_collision(i).get_normal()
+		if absf(normal.y)<0.5:
+			touching=true
+			if not car_touching:
+				var square: float=absf(Vector2(direction.x,direction.z).normalized().dot(Vector2(normal.x,normal.z).normalized()))
+				car_speed=-car_speed*0.15 if square>0.9 else car_speed*(1.0-square*0.7)
+	car_touching=touching
 	player.position = car.position
 	free_look_time -= delta
 	if free_look_time<0 and absf(car_speed)>1.5:
@@ -376,7 +407,47 @@ func exit_position() -> Vector3:
 			return p
 	return Vector3.INF
 
+func train_tick(delta: float) -> void:
+	# The train rolls along the platform track to its far end, then waits.
+	var t: Node3D=world.landmarks.train
+	var end: float=world.landmarks.TRACK_END
+	var left: float=end-t.position.x*train_heading
+	var target: float=clampf(left*0.35+0.6,0.0,9.0) if left>0.4 else 0.0
+	train_speed=move_toward(train_speed,target,delta*(1.6 if target>train_speed else 3.0))
+	t.position.x+=train_heading*train_speed*delta
+	if left<0.4:
+		t.position.x=end*train_heading
+		train_speed=0.0
+	player.position=world.landmarks.train_door()+Vector3(0,1.2,0)
+	player.velocity=Vector3.ZERO
+
+func train_near() -> bool:
+	var t: Node3D=world.landmarks.train
+	return t!=null and not driving and not riding_train and player.position.distance_to(world.landmarks.train_door())<4.5
+
 func interact() -> void:
+	if riding_train:
+		if train_speed>0.05:
+			notify("Tren duruyor, biraz bekle.")
+			return
+		riding_train=false
+		avatar.show()
+		player.set_collision_layer_value(1,true)
+		player.set_collision_mask_value(1,true)
+		var t: Node3D=world.landmarks.train
+		player.position=t.global_transform*Vector3(-1.2,1.2,4.6)
+		notify("Trenden indin. Karaağaç peronu.")
+		return
+	if train_near():
+		riding_train=true
+		avatar.hide()
+		player.set_collision_layer_value(1,false)
+		player.set_collision_mask_value(1,false)
+		var t: Node3D=world.landmarks.train
+		train_heading=1.0 if t.position.x<0 else -1.0
+		train_speed=0.0
+		notify("Trene bindin. Tren peron boyunca ilerliyor; durunca E ile in.")
+		return
 	if driving:
 		if absf(car_speed)>0.5:
 			notify("İnmek için önce dur. Boşluk: fren.")
@@ -540,7 +611,7 @@ func add_button(text: String, callback: Callable) -> Button:
 func show_menu() -> void:
 	clear_panel("ROTA 81  /  EDİRNE YOLCULUĞU")
 	add_label("Togg T10X ile tarihî merkezden Karaağaç’a uzan. 16 durağı keşfet, görevleri tamamla ve polis kontrolüne hazırlan. M ile haritayı açıp gideceğin yeri seç.")
-	add_label("W A S D · hareket     Fare · etrafa bak\nShift · koş     Boşluk · zıpla / araçta fren\nE · araca bin, in veya panoyu oku\nV · kamera değiştir     L · farlar     M · harita\nR · başlangıca dön     Esc · menü",17)
+	add_label("W A S D · hareket     Fare · etrafa bak\nShift · koş     Boşluk · zıpla / araçta fren\nE · araca veya trene bin, in ya da panoyu oku\nV · kamera değiştir     L · farlar     M · harita\nR · başlangıca dön     Esc · menü",17)
 	add_button("Sokağa çık",resume).grab_focus()
 	add_button("Harita ve 16 durak",show_map)
 	add_button("Türkiye haritası · 81 il",show_turkey_map)
@@ -582,6 +653,15 @@ func topic_text(index: int) -> String:
 	var stop: Dictionary=world.stops[index]
 	return stop.name+"\n\n"+"\n".join(stop.facts)
 
+func eat(price: int,text: String) -> void:
+	if money<price:
+		notify("Yeterli paran yok. Önce bir keşif görevi tamamla.")
+		return
+	money-=price
+	save_progress()
+	resume()
+	notify(text)
+
 func show_topic(index: int) -> void:
 	clear_panel(world.stops[index].name)
 	add_label(world.stops[index].intro,18)
@@ -592,6 +672,10 @@ func show_topic(index: int) -> void:
 		add_label("✓ Bu durağın görevini tamamladın.")
 	add_label("Kaynak: "+world.stops[index].source,13)
 	var id: String=world.stops[index].id
+	var dishes := {"ciger":["Bir porsiyon tava ciğeri ye",45,"Afiyet olsun! İnce kıyılmış ciğer, kızarmış biber ve soğanla geldi."],"badem":["Badem ezmesi al",30,"Badem ezmesini aldın; ağızda dağılan Edirne tadı."]}
+	if dishes.has(id):
+		var dish: Array=dishes[id]
+		add_button("%s · %d ₺"%[dish[0],dish[1]],func(): eat(dish[1],dish[2]))
 	if guide.entries.has(id):
 		add_button("Tarihini dinleyerek gez",func(): guide.play_location(id,true); resume())
 		if guide.photos.any(func(item): return item.id==id):
@@ -836,6 +920,8 @@ func update_hud() -> void:
 	navigation_label.text="%s · %.0f m\n%s · M: harita"%[world.stops[destination].name,distance,turn_hint]
 	if paused: prompt.text=""
 	elif driving: prompt.text="W · ileri     S · geri     A/D · direksiyon     Boşluk · fren     E · in"
+	elif riding_train: prompt.text="Trende · %.0f km/sa"%(train_speed*3.6) if train_speed>0.05 else "E · trenden in"
+	elif train_near(): prompt.text="E · trene bin"
 	elif player.position.distance_to(car.position)<3.5: prompt.text="E · Togg T10X’e bin\nM · harita     Esc · menü"
 	elif nearest>=0: prompt.text="E · "+world.stops[nearest].name
 	else: prompt.text="WASD · yürü     Shift · koş     V · kamera     M · harita     Esc · menü"
@@ -1016,6 +1102,21 @@ func run_tests() -> void:
 		check(highest<2.2,"Car stays on the slope: "+str(start)+" clearance "+str(snappedf(highest,0.01)))
 		paused=true
 		car_speed=0
+	# Drive square into the kerb of the walking street: the car must mount it, not stop dead.
+	car.position=Vector3(0,0.9,-10)
+	car.rotation.y=-PI/2
+	car_speed=0
+	car_touching=false
+	paused=false
+	var furthest := 0.0
+	physical_key(KEY_W,true)
+	for i in range(180):
+		await get_tree().physics_frame
+		furthest=maxf(furthest,car.position.x)
+	physical_key(KEY_W,false)
+	check(furthest>8.5,"Car mounts the kerb: "+str(snappedf(furthest,0.1)))
+	paused=true
+	car_speed=0
 	# Leaving a crest at speed: gravity must bring the car back down within a second.
 	car.position=Vector3(193,world.height_at(193,-308)+4.5,-308)
 	car.rotation.y=2.26
@@ -1029,6 +1130,23 @@ func run_tests() -> void:
 	paused=true
 	car_speed=0
 	driving=false
+	# Board the train at Karaağaç, ride to the far end and step off on the platform.
+	player.set_collision_layer_value(1,true)
+	player.set_collision_mask_value(1,true)
+	var train: Node3D=world.landmarks.train
+	var train_start: float=train.position.x
+	player.position=world.landmarks.train_door()+Vector3(0,1,0)
+	paused=false
+	check(train_near(),"Train door reachable")
+	interact()
+	check(riding_train,"Boards the train")
+	for i in range(1300): await get_tree().physics_frame
+	check(absf(train.position.x-train_start)>100,"Train rides along the platform: "+str(snappedf(train.position.x,0.1)))
+	interact()
+	check(not riding_train,"Gets off the train")
+	for i in range(30): await get_tree().physics_frame
+	check(player.position.y>-1.0,"Platform holds the passenger")
+	paused=true
 	learned.clear()
 	money=0
 	check(award_stop(0),"First completion rewarded")
@@ -1160,6 +1278,10 @@ func capture_scene() -> void:
 		["edirne-overview","",Vector3(-240,430,420),Vector3(40,0,-260)],
 		["edirne-hill","",Vector3(4,5,-108),Vector3(150,18,-250)],
 		["street-v3","",Vector3(-5.8,2.0,42),Vector3(0,2,-20)],
+		["alipasa-inside","alipasa",Vector3(0,1.8,40),Vector3(0,2.6,-10)],
+		["rustem-court","rustem",Vector3(-14,7,26),Vector3(6,1,-12)],
+		["karaagac-hall","karaagac",Vector3(-2,1.8,9),Vector3(-4,2.5,-6)],
+		["karaagac-train","karaagac",Vector3(-40,5,-32),Vector3(-62,1.5,-19)],
 		["selimiye-interior","selimiye",Vector3(0,1.7,14),Vector3(0,7,-11)],
 		["eskicami-interior","eskicami",Vector3(0,1.7,16),Vector3(-3,6,-13)],
 		["ucserefeli-interior","ucserefeli",Vector3(0,1.7,8),Vector3(-6,5,-7)],
@@ -1192,7 +1314,7 @@ func capture_scene() -> void:
 	]
 	for view in views:
 		if "--capture-interiors" in OS.get_cmdline_user_args() and not ("interior" in view[0] or view[0]=="street-v3"): continue
-		if "--capture-fast" in OS.get_cmdline_user_args() and view[0] not in ["togg-front","selimiye-v2","meric-v2","edirne-overview","edirne-hill","tunca-end"]: continue
+		if "--capture-fast" in OS.get_cmdline_user_args() and view[0] not in ["togg-front","selimiye-v2","togg-front","selimiye-v2","meric-v2","edirne-overview","edirne-hill","karaagac-train"]: continue
 		camera.position=view[2]
 		var target: Vector3=view[3]
 		if view[1]!="":

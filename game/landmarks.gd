@@ -11,6 +11,8 @@ var minaret_count: Dictionary={}
 var bridge_arches: Dictionary={}
 var interiors: Array[Dictionary]=[]
 var roots: Dictionary={}
+var train: Node3D
+const TRACK_END := 62.0
 const InteriorScript = preload("res://heritage_interiors.gd")
 
 func _init(world: Node3D) -> void:
@@ -331,16 +333,72 @@ func bedesten() -> void:
 
 func bazaar() -> void:
 	var n := root("alipasa",Vector3(210,0,-165))
-	# Long vaulted street, intentionally compressed length; walkable central passage.
+	# Mimar Sinan's covered market: a long barrel-vaulted street with shops on both sides,
+	# red-and-white striped arches and a lead roof. Length is compressed for the game.
+	var red: Material=w.solid(Color("9a4a33"),0.85)
+	var plaster: Material=w.solid(Color("e6dccb"),0.9)
+	w.box(n,Vector3(0,0.04,0),Vector3(7.2,0.08,92),w.mats.paving)
+	var goods: Array=[Color("b23a2e"),Color("2f5d8a"),Color("d9a441"),Color("6e8f4e"),Color("8a3f6e"),Color("e0d3b5"),Color("c96f3b")]
 	for side in [-1,1]:
-		w.box(n,Vector3(side*7,3.7,0),Vector3(7,7.4,90),stone,true)
+		w.box(n,Vector3(side*9,3.7,0),Vector3(3,7.4,92),stone,true)
+		w.box(n,Vector3(side*5.5,6.35,0),Vector3(4,2.1,92),stone,true)
+		w.box(n,Vector3(side*5.5,5.2,0),Vector3(4,0.2,92),plaster)
+		for i in range(16):
+			var z: float=-45+i*6
+			w.box(n,Vector3(side*5.5,2.6,z),Vector3(4,5.2,0.4),stone,true)
+			if i==15: continue
+			var c: float=z+3
+			var shop: Color=goods[(i*3+(side+1))%goods.size()]
+			w.box(n,Vector3(side*5.6,0.1,c),Vector3(3.8,0.12,5.6),w.mats.wood)
+			w.box(n,Vector3(side*4.1,0.5,c+1.5),Vector3(0.6,1.0,2.2),w.mats.wood,true)
+			for k in range(3):
+				w.box(n,Vector3(side*7.25,0.8+k*0.65,c),Vector3(0.4,0.06,5.2),w.mats.wood)
+				for g in range(6):
+					w.box(n,Vector3(side*7.2,0.98+k*0.65,c-2.2+g*0.88),Vector3(0.32,0.3,0.6),w.solid(goods[(i+g+k)%goods.size()],0.9))
+			# Hanging cloth and towels, a painted name board and a lantern for each shop.
+			for d in [-1.6,-0.9]:
+				w.box(n,Vector3(side*3.75,3.0,c+d),Vector3(0.04,1.6,0.55),w.solid(goods[(i+int(d*10))%goods.size()].lightened(0.1),0.95))
+			w.box(n,Vector3(side*3.58,4.55,c),Vector3(0.08,0.55,3.4),w.solid(shop.darkened(0.35),0.7))
+			w.box(n,Vector3(side*3.4,3.95,c),Vector3(0.22,0.3,0.22),w.lamp_glow())
+	# Barrel vault over the street, cut by striped transverse arches.
+	var t := SurfaceTool.new()
+	t.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in range(16):
+		var a: float=k*PI/16
+		var b: float=(k+1)*PI/16
+		var pa := Vector3(cos(a)*3.55,5.3+sin(a)*2.6,0)
+		var pb := Vector3(cos(b)*3.55,5.3+sin(b)*2.6,0)
+		quad(t,pa+Vector3(0,0,-46),pb+Vector3(0,0,-46),pb+Vector3(0,0,46),pa+Vector3(0,0,46))
+	finish(t,n,plaster)
+	w.box(n,Vector3(0,7.95,0),Vector3(7.2,0.1,92),plaster)
+	for i in range(16): arch(n,Vector3(0,5.3,-45+i*6),3.35,2.4,0.45,0.8,red if i%2==0 else pale)
+	for i in range(4):
+		var light := OmniLight3D.new()
+		n.add_child(light)
+		light.position=Vector3(0,4.6,-33+i*22)
+		light.light_color=Color("ffd9a0")
+		light.light_energy=1.6
+		light.omni_range=16
+	# Outside: a row of arched shop fronts with striped voussoirs under a lead roof.
+	for side in [-1,1]:
+		var face := Node3D.new()
+		n.add_child(face)
+		face.position=Vector3(side*10.55,0,0)
+		face.rotation.y=side*PI/2
 		for i in range(15):
 			var z: float=-42+i*6
-			w.box(n,Vector3(side*3.45,2,z),Vector3(0.12,3.5,4.7),w.mats.wood)
-			w.box(n,Vector3(side*4.2,0.85,z),Vector3(1.4,1.7,4.4),brick,true)
-	for i in range(16): arch(n,Vector3(0,5.3,-45+i*6),3.5,2.6,0.6,0.7,pale)
+			arch(face,Vector3(z*side,2.6,0.05),2.2,1.3,0.35,0.3,red if i%2==0 else pale)
+			w.box(face,Vector3(z*side,1.3,0.06),Vector3(4.2,2.5,0.12),w.mats.wood)
+			w.box(face,Vector3(z*side,3.2,0.07),Vector3(4.2,1.1,0.1),w.mats.glass)
+		w.box(face,Vector3(0,4.55,0.2),Vector3(92,0.3,0.5),pale)
+		w.box(face,Vector3(0,7.4,0.2),Vector3(92,0.3,0.5),pale)
+	for end in [-1,1]:
+		for x in [-4.4,4.4]: w.box(n,Vector3(x,4.6,end*46.2),Vector3(1.6,9.2,1.2),pale,true)
+		w.box(n,Vector3(0,9.6,end*46.2),Vector3(10.4,1.0,1.2),pale)
+		arch(n,Vector3(0,5.3,end*46.4),3.6,2.8,0.6,1.0,red)
 	w.box(n,Vector3(0,8.8,0),Vector3(22,0.45,92),lead)
-	w.text3d(n,"ALİ PAŞA ÇARŞISI",Vector3(0,6,46),80,Color("d7c4a0"))
+	for i in range(8): dome(n,Vector3(0,8.9,-42+i*12),2.6,1.6)
+	w.text3d(n,"ALİ PAŞA ÇARŞISI",Vector3(0,10.5,47),80,Color("d7c4a0"))
 
 func caravan() -> void:
 	var n := root("rustem",Vector3(210,0,-5))
@@ -357,6 +415,27 @@ func caravan() -> void:
 		for side in [-1,1]:
 			w.box(n,Vector3(side*35.05,y,0),Vector3(0.1,0.22,76),pale)
 	arch(n,Vector3(0,4.5,38),3.9,3.5,0.7,1.5,pale)
+	# Rooms open off both galleries; the courtyard keeps a fountain, trees and tea tables.
+	for level in [0.0,4.5]:
+		for side in [-1,1]:
+			for i in range(9):
+				var z: float=(i-4)*7.5
+				w.box(n,Vector3(side*26.95,level+1.15,z),Vector3(0.12,2.3,1.2),w.mats.wood)
+				w.box(n,Vector3(side*26.95,level+1.8,z+2.2),Vector3(0.12,1.0,0.8),w.mats.glass)
+				w.box(n,Vector3(side*26.9,level+3.4,z),Vector3(0.2,0.25,0.25),w.lamp_glow())
+		for i in range(7):
+			var x: float=(i-3)*7.0
+			w.box(n,Vector3(x,level+1.15,-29.95),Vector3(1.2,2.3,0.12),w.mats.wood)
+			w.box(n,Vector3(x+2.2,level+1.8,-29.95),Vector3(0.8,1.0,0.12),w.mats.glass)
+	w.model(n,"fountain",Vector3(0,0.16,0))
+	for p in [Vector3(-12,0,-14),Vector3(12,0,-14),Vector3(-12,0,16),Vector3(12,0,16)]:
+		w.tree(n.transform*p,int(p.x+p.z))
+	for p in [Vector3(-8,0,4),Vector3(8,0,4),Vector3(-8,0,-6),Vector3(8,0,-6),Vector3(0,0,12),Vector3(0,0,-14)]:
+		w.cylinder(n,p+Vector3(0,0.38,0),0.45,0.06,w.mats.wood)
+		w.cylinder(n,p+Vector3(0,0.19,0),0.06,0.38,w.mats.metal)
+		for k in range(4):
+			var a: float=k*PI/2+0.4
+			w.cylinder(n,p+Vector3(cos(a)*0.85,0.22,sin(a)*0.85),0.18,0.44,w.mats.wood)
 
 func synagogue() -> void:
 	var n := root("sinagog",Vector3(-210,0,0))
@@ -420,7 +499,12 @@ func bridge(spec: Dictionary) -> void:
 func station() -> void:
 	var n := root("karaagac",Vector3(-130,0,470))
 	var warm: Material=w.solid(Color("d5bf9c"))
-	facade(n,80,19,10.8,warm)
+	# Two wings flank the central hall, which is open to walk through to the platform.
+	for side in [-1,1]:
+		var wing := Node3D.new()
+		n.add_child(wing)
+		wing.position=Vector3(side*25.5,0,0)
+		facade(wing,29,19,10.8,warm)
 	for side in [-1,1]:
 		var tower := Node3D.new()
 		n.add_child(tower)
@@ -440,8 +524,8 @@ func station() -> void:
 	var center := Node3D.new()
 	n.add_child(center)
 	center.position=Vector3(0,0,1)
-	facade(center,22,21,12,warm)
-	window(center,Vector3(0,4.5,10.72),7,8)
+	station_hall(center,warm)
+	window(center,Vector3(0,7.2,10.72),5,3.5)
 	for x in [-9,9]: window(center,Vector3(x,4,10.7),1.5,5)
 	for zside in [-1,1]:
 		var roof: MeshInstance3D=w.box(center,Vector3(0,13.6,zside*5),Vector3(25,0.3,12),w.mats.roof)
@@ -449,8 +533,84 @@ func station() -> void:
 	for x in range(-35,36,7): w.box(n,Vector3(x,12,-7),Vector3(0.5,2.5,0.55),pale)
 	w.text3d(n,"KARAAĞAÇ",Vector3(0,11.1,11.9),70,Color("493e33"))
 	for z in [-19,-23]:
-		for rail in [-0.72,0.72]: w.box(n,Vector3(0,0.12,z+rail),Vector3(115,0.18,0.08),w.mats.metal)
-		for x in range(-56,57,2): w.box(n,Vector3(x,0.02,z),Vector3(0.22,0.12,2.1),w.mats.wood)
+		for rail in [-0.72,0.72]: w.box(n,Vector3(0,0.12,z+rail),Vector3(2*TRACK_END+30,0.18,0.08),w.mats.metal)
+		for x in range(-int(TRACK_END)-14,int(TRACK_END)+15,2): w.box(n,Vector3(x,0.02,z),Vector3(0.22,0.12,2.1),w.mats.wood)
+	# Platform with a canopy, then a train waiting on the near track.
+	w.box(n,Vector3(0,0.35,-14.5),Vector3(90,0.7,5),w.mats.paving,true)
+	for x in range(-40,41,10):
+		w.cylinder(n,Vector3(x,2.4,-13.5),0.14,3.4,w.mats.metal)
+	w.box(n,Vector3(0,4.15,-14.2),Vector3(90,0.18,5.6),w.mats.roof)
+	train=build_train(n)
+
+func station_hall(c: Node3D,warm: Material) -> void:
+	# Waiting hall: front door from the square, back door to the platform.
+	var h := 12.0
+	for side in [-1,1]:
+		w.box(c,Vector3(side*10.75,h/2,0),Vector3(0.5,h,21),warm,true)
+		for z in [10.25,-10.25]:
+			w.box(c,Vector3(side*6.5,h/2,z),Vector3(8.5,h,0.5),warm,true)
+	for z in [10.25,-10.25]:
+		w.box(c,Vector3(0,(h+4.2)/2,z),Vector3(4.5,h-4.2,0.5),warm,true)
+		arch(c,Vector3(0,4.2,z),2.0,1.0,0.3,0.6,pale)
+	w.box(c,Vector3(0,h+0.2,0),Vector3(22,0.4,21),warm)
+	w.box(c,Vector3(0,0.05,0),Vector3(21,0.1,20),w.mats.paving)
+	w.box(c,Vector3(0,h-0.4,0),Vector3(21,0.2,20),w.solid(Color("e9e1cf")))
+	# Ticket office, benches, a station clock and hanging lamps.
+	w.box(c,Vector3(-8.6,1.1,0),Vector3(3,2.2,9),w.mats.wood,true)
+	w.box(c,Vector3(-7.05,2.4,0),Vector3(0.1,1.2,8),w.mats.glass)
+	w.text3d(c,"BİLET",Vector3(-7.0,3.5,0),40,Color("3b2c20")).rotation.y=PI/2
+	for z in [-5.0,-1.5,2.0,5.5]:
+		for x in [3.0,7.5]:
+			for i in range(4): w.box(c,Vector3(x,0.48,z+i*0.12-0.2),Vector3(3.2,0.05,0.1),w.mats.wood)
+			w.box(c,Vector3(x,0.8,z+0.3),Vector3(3.2,0.6,0.06),w.mats.wood)
+	w.cylinder(c,Vector3(0,8.2,-9.85),1.0,0.12,w.solid(Color("f2eee3")),1.0).rotation.x=PI/2
+	for a in [0.0,PI/2]:
+		var hand: MeshInstance3D=w.box(c,Vector3(0,8.2,-9.75),Vector3(0.08,0.75,0.03),w.mats.metal)
+		hand.rotation.z=a+0.5
+	for x in [-5.0,0.0,5.0]:
+		for z in [-5.0,5.0]:
+			w.box(c,Vector3(x,9.0,z),Vector3(0.4,0.5,0.4),w.lamp_glow())
+	var light := OmniLight3D.new()
+	c.add_child(light)
+	light.position=Vector3(0,8,0)
+	light.light_color=Color("ffe2b0")
+	light.light_energy=1.8
+	light.omni_range=18
+
+func build_train(n: Node3D) -> Node3D:
+	# A generic steam locomotive and two coaches; no operator livery is copied.
+	var t := Node3D.new()
+	t.name="Train"
+	t.set_meta("moving",true)
+	n.add_child(t)
+	t.position=Vector3(-TRACK_END,0.3,-19)
+	var body: Material=w.solid(Color("7a2a22"),0.6)
+	var cream: Material=w.solid(Color("e2d6b8"),0.7)
+	var black: Material=w.solid(Color("1d1d1f"),0.5,0.3)
+	w.cylinder(t,Vector3(9,2.3,0),1.15,7.0,black).rotation.z=PI/2
+	w.box(t,Vector3(4.6,2.6,0),Vector3(3.2,3.4,2.8),black)
+	w.box(t,Vector3(4.6,4.4,0),Vector3(3.6,0.25,3.1),black)
+	w.cylinder(t,Vector3(11.4,4.0,0),0.35,1.6,black)
+	w.box(t,Vector3(8.3,0.9,0),Vector3(9.5,0.6,2.6),black)
+	for x in [6.5,8.4,10.3]:
+		for z in [-1.3,1.3]: w.cylinder(t,Vector3(x,0.75,z),0.75,0.2,w.solid(Color("8c2018"),0.5,0.4)).rotation.x=PI/2
+	for k in range(2):
+		var x0: float=-7.0-k*15.5
+		w.box(t,Vector3(x0,2.3,0),Vector3(14,2.9,2.9),body,true)
+		w.box(t,Vector3(x0,3.95,0),Vector3(14.2,0.4,3.0),cream)
+		w.box(t,Vector3(x0,0.75,0),Vector3(13,0.5,2.4),black)
+		for i in range(6):
+			for z in [-1.47,1.47]:
+				w.box(t,Vector3(x0-5+i*2,2.75,z),Vector3(1.3,1.0,0.05),w.mats.glass)
+		for x in [x0-5.5,x0+5.5]:
+			for z in [-1.2,1.2]: w.cylinder(t,Vector3(x,0.5,z),0.5,0.2,black).rotation.x=PI/2
+		for i in range(4): w.box(t,Vector3(x0-4.5+i*3,1.9,0),Vector3(0.9,0.9,2.4),w.solid(Color("5a3a2a"),0.8))
+	# Door of the first coach, on the platform side.
+	w.box(t,Vector3(-1.2,1.9,1.47),Vector3(1.1,2.3,0.06),w.mats.wood)
+	return t
+
+func train_door() -> Vector3:
+	return train.global_transform*Vector3(-1.2,0.0,2.6)
 
 func arena() -> void:
 	var n := root("kirkpinar",Vector3(70,0,-515))

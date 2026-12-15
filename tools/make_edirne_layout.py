@@ -143,23 +143,27 @@ def in_district(p, margin=0.0):
 
 # Place the landmarks, face each entrance toward its nearest street, then ease overlaps apart.
 street_points = [points[a] for a, b in edges if WIDTH[kinds[(a, b)]] >= 7] + [points[b] for a, b in edges if WIDTH[kinds[(a, b)]] >= 7]
+# Mosques face the qibla of Edirne (bearing about 147°): the mihrab (local -z) points there,
+# so the courtyard entrance opens to the north-west as at Selimiye.
+QIBLA = -math.radians(147.0)
+MOSQUES = {"selimiye", "eskicami", "ucserefeli", "bayezid"}
 sites = {}
 for key, (lat, lon, box, stop) in LANDMARKS.items():
-    sites[key] = {"home": project(lat, lon), "pos": project(lat, lon), "box": box, "stop": stop, "angle": 0.0}
+    sites[key] = {"key": key, "home": project(lat, lon), "pos": project(lat, lon), "box": box, "stop": stop, "angle": 0.0}
 
 
 def footprint_circle(s):
     x0, x1, z0, z1 = s["box"]
     z1 = max(z1, s["stop"][1] + 4)
     centre = add(s["pos"], rotate(((x0 + x1) / 2, (z0 + z1) / 2), s["angle"]))
-    return centre, max(x1 - x0, z1 - z0) / 2 + 8  # Room for each forecourt and its slope.
+    return centre, max(x1 - x0, z1 - z0) / 2 + 20  # Room for the forecourt, its slope and a few houses.
 
 
 for step in range(400):
     for s in sites.values():
         near = min(street_points, key=lambda q: length(sub(q, s["pos"])) if length(sub(q, s["pos"])) > 25 else 1e9)
         d = sub(near, s["pos"])
-        s["angle"] = math.atan2(d[0], d[1])
+        s["angle"] = QIBLA if s["key"] in MOSQUES else math.atan2(d[0], d[1])
     moved = 0.0
     items = list(sites.values())
     for i, a in enumerate(items):
@@ -377,18 +381,48 @@ for r in roads:
                 depth = 13.0
                 centre = add(add(a, mul(u, t)), mul(normal, side * (r["width"] / 2 + 3 + depth / 2)))
                 corners = [add(centre, add(mul(u, x * (width / 2 + 1)), mul(normal, y * (depth / 2 + 1)))) for x in (-1, 1) for y in (-1, 1)] + [centre]
-                if all(street_distance(c) > 1.5 for c in corners) and all(river_distance(c) > 14 for c in corners) \
+                if all(street_distance(c) > 1.5 for c in corners) and all(river_distance(c) > 10 for c in corners) \
                         and not any(blocked(c) for c in corners) and all(length(sub(centre, o)) > 17 for o in taken) \
                         and abs(centre[0]) < 820 and abs(centre[1]) < 820:
                     angle = math.atan2(-normal[0] * side, -normal[1] * side)
-                    houses.append([round(centre[0], 2), round(centre[1], 2), round(angle, 4), width, depth, 2 + int(t + a[1]) % 3])
+                    # Avenues carry taller blocks; lanes keep two- and three-storey houses.
+                    tall = r["kind"] in ("primary", "secondary")
+                    floors = 4 + int(t + a[1]) % 3 if tall and int(t * 3 + a[0]) % 3 else 1 + int(t + a[1]) % 3 + (int(t) % 4 == 0)
+                    houses.append([round(centre[0], 2), round(centre[1], 2), round(angle, 4), width, depth, floors])
                     taken.append(centre)
+                    # A second, smaller row behind fills the block so neighbourhoods read as dense.
+                    back = add(centre, mul(normal, side * (depth + 4)))
+                    bw = width - 3
+                    back_corners = [add(back, add(mul(u, x * (bw / 2 + 1)), mul(normal, y * 6.5))) for x in (-1, 1) for y in (-1, 1)] + [back]
+                    if all(street_distance(c) > 2 for c in back_corners) and all(river_distance(c) > 14 for c in back_corners) \
+                            and not any(blocked(c) for c in back_corners) and all(length(sub(back, o)) > 15 for o in taken) \
+                            and abs(back[0]) < 820 and abs(back[1]) < 820:
+                        houses.append([round(back[0], 2), round(back[1], 2), round(angle, 4), bw, 11.0, 2 + int(t) % 2])
+                        taken.append(back)
                     t += width + 3
                 else:
                     tree = add(add(a, mul(u, t)), mul(normal, side * (r["width"] / 2 + 3)))
-                    if len(trees) < 650 and street_distance(tree) > 1.5 and river_distance(tree) > 3 and not blocked(tree) and all(length(sub(tree, o)) > 9 for o in trees[-60:]):
+                    if len(trees) < 1500 and street_distance(tree) > 1.5 and river_distance(tree) > 3 and not blocked(tree) and all(length(sub(tree, o)) > 6 for o in trees[-60:]):
                         trees.append(tree)
-                    t += 9
+                    t += 6
+# Small neighbourhood parks on open ground: lawn, a ring path, benches and trees.
+parks = []
+for gz in range(-760, 780, 20):
+    for gx in range(-780, 780, 20):
+        p = (float(gx), float(gz))
+        if length(p) > 760 or abs(p[0]) < DISTRICT[0] + 40 and abs(p[1]) < DISTRICT[1] + 40:
+            continue
+        if street_distance(p) < 26 or street_distance(p) > 70 or river_distance(p) < 30 or blocked(p):
+            continue
+        if any(length(sub(p, o)) < 30 for o in taken) or any(length(sub(p, q)) < 180 for q, _ in parks):
+            continue
+        parks.append((p, 20.0))
+        if len(parks) >= 14:
+            break
+    if len(parks) >= 14:
+        break
+trees = [t for t in trees if all(length(sub(t, q)) > r + 2 for q, r in parks)]
+print("parks", len(parks))
 # Riverside trees, as along the real Tunca and Meriç banks.
 for w, a, b in river_segments:
     d = sub(b, a)
@@ -398,12 +432,12 @@ for w, a, b in river_segments:
     u = mul(d, 1 / run)
     for side in (-1, 1):
         t = 0.0
-        while t < run and len(trees) < 1000:
+        while t < run and len(trees) < 2200:
             p = add(add(a, mul(u, t)), mul((u[1], -u[0]), side * (w / 2 + 7)))
             if abs(p[0]) < 820 and abs(p[1]) < 820 and river_distance(p) > 4 and not blocked(p) and street_distance(p) > 2 \
                     and all(length(sub(p, o)) > 8 for o in trees[-40:]):
                 trees.append(p)
-            t += 17
+            t += 11
 
 # Height grid: a gentle hill under Selimiye, flat river plains and real river channels.
 STEP, HALF = 5.0, 900.0
@@ -517,7 +551,7 @@ print("grade limit sweeps:", sweep + 1, "still changing:", changed)
 for k in range(N * N):
     j, i = divmod(k, N)
     if wet[k] < 0:
-        heights[k] = min(heights[k], -4.5 * min(1.0, -wet[k] / 6))
+        heights[k] = min(heights[k], -6.5 * min(1.0, -wet[k] / 6))
     elif wet[k] < 6:
         heights[k] = min(heights[k], 0.0)  # River banks stay level with the bridge decks.
 steep = 0
@@ -543,6 +577,7 @@ layout = {
     "roads": [{"width": r["width"], "kind": r["kind"], "points": [[round(x, 1), round(z, 1)] for x, z in r["points"]]} for r in roads],
     "houses": houses,
     "trees": [[round(x, 1), round(z, 1)] for x, z in trees],
+    "parks": [[round(p[0], 1), round(p[1], 1), r] for p, r in parks],
 }
 OUT.write_text(json.dumps(layout, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 print(len(layout["roads"]), "roads", len(houses), "houses", len(trees), "trees", OUT.stat().st_size, "bytes")

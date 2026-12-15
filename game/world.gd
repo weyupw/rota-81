@@ -13,9 +13,11 @@ var static_count: int = 0
 var merged_count := 0
 var material_cache: Dictionary = {}
 var model_cache: Dictionary = {}
-var tree_spots: Array = [[],[]]
+var tree_spots: Array = [[],[],[]]
 var sky3d: Node
 var hour := 15.0
+var signal_lamps: Array[StandardMaterial3D] = []
+var signal_time := 0.0
 
 func solid(color: Color, rough: float = 0.8, metal: float = 0.0) -> StandardMaterial3D:
 	var key := "solid:"+color.to_html()+":"+str(rough)+":"+str(metal)
@@ -120,6 +122,7 @@ func _ready() -> void:
 	build_hills()
 
 func gather_geometry(node: Node, found: Array[MeshInstance3D]) -> void:
+	if node.has_meta("moving"): return # trains and other vehicles keep their own meshes
 	if node is MeshInstance3D and node.mesh != null and node.is_visible_in_tree():
 		found.append(node)
 	for child in node.get_children():
@@ -246,6 +249,31 @@ func build_city() -> void:
 		building(Vector3(p.x,low,p.y),h[3],h[4],int(h[5]),int(absf(p.x+p.y))%7,h[2])
 		if get_child_count()>400: merge_static_geometry()
 	for t in layout.trees: tree(Vector3(t[0],height_at(t[0],t[1]),t[1]),int(absf(t[0]*3+t[1])))
+	for park in layout.get("parks",[]): build_park(Vector2(park[0],park[1]),park[2])
+	build_traffic_lights()
+	# Street lamps every 40 m along the wider streets, alternating sides.
+	for road in layout.roads:
+		if road.width<8: continue
+		var carry := 20.0
+		var side := 1
+		for k in range(road.points.size()-1):
+			var a := Vector2(road.points[k][0],road.points[k][1])
+			var b := Vector2(road.points[k+1][0],road.points[k+1][1])
+			var run: float=a.distance_to(b)
+			var t: float=carry
+			while t<run:
+				var p: Vector2=a.lerp(b,t/run)+(b-a).normalized().orthogonal()*side*(road.width/2+1.0)
+				var h: float=height_at(p.x,p.y)
+				if h> -0.3 and absf(p.x)<grid_half-20 and absf(p.y)<grid_half-20:
+					var lamp := Node3D.new()
+					add_child(lamp)
+					lamp.position=Vector3(p.x,h,p.y)
+					lamp.rotation.y=atan2(b.x-a.x,b.y-a.y)+PI/2
+					streetlight_at(lamp,side)
+				side=-side
+				t+=40.0
+			carry=t-run
+		if get_child_count()>400: merge_static_geometry()
 
 func build_forecourts() -> void:
 	for id in layout.landmarks:
@@ -307,15 +335,18 @@ func build_ground() -> void:
 			body.add_child(shape)
 	# Streets are draped over the ground; bridge decks carry them over the water.
 	var tools := {}
+	var cobble := ShaderMaterial.new()
+	cobble.shader=load("res://cobble.gdshader")
 	for road in layout.roads:
-		var material: Material=mats.paving if road.kind=="pedestrian" else mats.asphalt
+		# Main avenues are asphalt; the old town's streets are grey stone setts.
+		var material: Material=mats.asphalt if road.kind in ["primary","secondary","trunk"] else cobble
 		if not tools.has(material):
 			tools[material]=SurfaceTool.new()
 			tools[material].begin(Mesh.PRIMITIVE_TRIANGLES)
 		ribbon(tools[material],road.points,road.width/2.0,0.07+road.width*0.004,true)
 	var water := SurfaceTool.new()
 	water.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for river in layout.rivers: ribbon(water,river.points,river.width/2.0+3,-2.2,false)
+	for river in layout.rivers: ribbon(water,river.points,river.width/2.0+3,-3.4,false) # low enough to show the arches
 	tools[solid(Color("527b78"),0.17,0.5)]=water
 	for material in tools:
 		var mi := MeshInstance3D.new()
@@ -350,6 +381,21 @@ func ribbon(tool: SurfaceTool,points: Array,half_width: float,lift: float,drape:
 		for k in [0,1,2,0,2,3]:
 			tool.set_normal(Vector3.UP)
 			tool.add_vertex(corners[k])
+	# Round caps at every bend and junction close the grass gaps between street pieces.
+	if not drape: return
+	for point in points:
+		var c := Vector2(point[0],point[1])
+		var h: float=height_at(c.x,c.y)
+		if h< -0.4: continue
+		var centre := Vector3(c.x,h+lift-0.005,c.y)
+		for i in range(10):
+			var a: float=i*TAU/10
+			var b: float=(i+1)*TAU/10
+			var pa := c+Vector2(cos(a),sin(a))*half_width
+			var pb := c+Vector2(cos(b),sin(b))*half_width
+			for v in [centre,Vector3(pb.x,height_at(pb.x,pb.y)+lift-0.005,pb.y),Vector3(pa.x,height_at(pa.x,pa.y)+lift-0.005,pa.y)]:
+				tool.set_normal(Vector3.UP)
+				tool.add_vertex(v)
 
 func build_hills() -> void:
 	# Low Thracian ridges beyond the playable area; Edirne itself is a river plain.
@@ -388,7 +434,7 @@ func build_hills() -> void:
 
 func plant_trees() -> void:
 	# Trees are grouped by area so distant groups are skipped while rendering.
-	for i in range(2):
+	for i in range(tree_spots.size()):
 		var groups := {}
 		for spot in tree_spots[i]:
 			var key := Vector2i(floori(spot.origin.x/220),floori(spot.origin.z/220))
@@ -397,7 +443,7 @@ func plant_trees() -> void:
 		for key in groups:
 			var many := MultiMesh.new()
 			many.transform_format=MultiMesh.TRANSFORM_3D
-			many.mesh=model_mesh(["tree_a","tree_b"][i])
+			many.mesh=model_mesh(["tree_a","tree_b"][i]) if i<2 else cypress_mesh()
 			many.instance_count=groups[key].size()
 			for k in range(groups[key].size()): many.set_instance_transform(k,groups[key][k])
 			var node := MultiMeshInstance3D.new()
@@ -479,6 +525,94 @@ func build_roads() -> void:
 		var wall := box(self,spec[0],spec[1],mats.white,true)
 		wall.visible=false
 
+func build_traffic_lights() -> void:
+	# Signals where three or more avenue pieces meet.
+	var ends := {}
+	for road in layout.roads:
+		if road.width<10: continue
+		for point in [road.points[0],road.points[-1]]:
+			var key := Vector2i(roundi(point[0]/4),roundi(point[1]/4))
+			if not ends.has(key): ends[key]=[]
+			ends[key].append(road)
+	for k in range(3):
+		var m: StandardMaterial3D=solid([Color("c0221a"),Color("e0a21c"),Color("2aa64a")][k],0.3).duplicate()
+		m.emission_enabled=true
+		m.emission=m.albedo_color
+		signal_lamps.append(m)
+	for key in ends:
+		if ends[key].size()<3: continue
+		var c := Vector2(key)*4
+		var h: float=height_at(c.x,c.y)
+		if h< -0.3: continue
+		var width: float=ends[key][0].width
+		for corner in [Vector2(1,1),Vector2(-1,-1)]:
+			var p: Vector2=c+corner*(width/2+1.5)
+			var pole := Node3D.new()
+			add_child(pole)
+			pole.position=Vector3(p.x,height_at(p.x,p.y),p.y)
+			pole.rotation.y=atan2(-corner.x,-corner.y)
+			cylinder(pole,Vector3(0,1.8,0),0.07,3.6,mats.metal)
+			box(pole,Vector3(0,3.9,0),Vector3(0.36,1.05,0.3),solid(Color("1d1f21"),0.6))
+			for k in range(3):
+				cylinder(pole,Vector3(0,4.25-k*0.33,0.16),0.11,0.05,signal_lamps[k]).rotation.x=PI/2
+
+func _process(delta: float) -> void:
+	# All signals share one cycle: green 8 s, amber 2 s, red 8 s.
+	if signal_lamps.is_empty(): return
+	signal_time=fmod(signal_time+delta,18.0)
+	var lit: int=2 if signal_time<8.0 else (1 if signal_time<10.0 else 0)
+	for k in range(3):
+		signal_lamps[k].emission_energy_multiplier=3.0 if k==lit else 0.0
+		signal_lamps[k].albedo_color=signal_lamps[k].emission*(1.0 if k==lit else 0.25)
+
+func build_park(c: Vector2,r: float) -> void:
+	# Ring path of setts, benches facing a small fountain, plane trees and cypresses.
+	var h: float=height_at(c.x,c.y)
+	var root := Node3D.new()
+	add_child(root)
+	root.position=Vector3(c.x,h,c.y)
+	var path := solid(Color("b7ad9c"),0.9)
+	for i in range(24):
+		var a: float=i*TAU/24
+		var seg := box(root,Vector3(cos(a)*r*0.6,0.06,sin(a)*r*0.6),Vector3(2.2,0.1,r*0.6*TAU/24+0.3),path)
+		seg.rotation.y=-a
+	for a in [0.0,PI/2,PI,PI*1.5]:
+		var spoke := box(root,Vector3(cos(a)*r*0.8,0.05,sin(a)*r*0.8),Vector3(r*0.4,0.08,1.8),path)
+		spoke.rotation.y=-a
+	model(root,"fountain",Vector3(0,0.05,0))
+	for i in range(6):
+		var a: float=i*TAU/6+0.26
+		var bench_root := Node3D.new()
+		root.add_child(bench_root)
+		bench_root.position=Vector3(cos(a)*r*0.6*0.78,0,sin(a)*r*0.6*0.78)
+		bench_root.rotation.y=-a-PI/2
+		for k in range(4): box(bench_root,Vector3(0,0.46,k*0.13),Vector3(1.8,0.045,0.1),mats.wood)
+		box(bench_root,Vector3(0,0.78,0.5),Vector3(1.8,0.25,0.06),mats.wood)
+	for i in range(9):
+		var a: float=i*TAU/9
+		var q: Vector2=c+Vector2(cos(a),sin(a))*r*(0.9 if i%2==0 else 0.35)
+		tree(Vector3(q.x,height_at(q.x,q.y),q.y),i*7+int(c.x))
+	var lamp := Node3D.new()
+	root.add_child(lamp)
+	lamp.position=Vector3(r*0.6+1.6,0,0)
+	streetlight_at(lamp,1)
+
+func streetlight_at(root: Node3D, side: int) -> void:
+	cylinder(root,Vector3(0,3.0,0),0.065,6,mats.metal,0.035)
+	box(root,Vector3(-side*0.65,6,0),Vector3(1.4,0.07,0.07),mats.metal)
+	box(root,Vector3(-side*1.28,5.96,0),Vector3(0.7,0.14,0.32),mats.metal)
+	box(root,Vector3(-side*1.28,5.87,0),Vector3(0.55,0.04,0.24),lamp_glow())
+	cylinder(root,Vector3(0,0.1,0),0.16,0.2,mats.metal)
+
+func lamp_glow() -> StandardMaterial3D:
+	if material_cache.has("lamp-glow"): return material_cache["lamp-glow"]
+	var m := solid(Color("fff1c8"),0.4)
+	m.emission_enabled=true
+	m.emission=Color("ffd88a")
+	m.emission_energy_multiplier=2.5
+	material_cache["lamp-glow"]=m
+	return m
+
 func streetlight(pos: Vector3, side: int) -> void:
 	cylinder(self,pos+Vector3(0,3.0,0),0.065,6,mats.metal,0.035)
 	box(self,pos+Vector3(-side*0.65,6,0),Vector3(1.4,0.07,0.07),mats.metal)
@@ -491,8 +625,10 @@ func building(pos: Vector3, width: float, depth: float, floors: int, variant: in
 	root.position = pos
 	root.rotation.y = angle
 	var height := floors*3.15
-	var colors := [Color("bfb6a1"),Color("a58f76"),Color("bfc0b3"),Color("a89c8e"),Color("c4af8a")]
-	var plaster := surface("concrete_layers_02",colors[variant%colors.size()],0.35)
+	# Edirne facades: ochre, cream, pale pink, sky blue and whitewash beside plain plaster.
+	var colors := [Color("bfb6a1"),Color("d2b47a"),Color("e2d6bd"),Color("d6aea0"),Color("a9bfc8"),Color("e8e4da"),Color("c79a6b"),Color("a89c8e")]
+	var plaster := surface("concrete_layers_02",colors[(variant*3+floors)%colors.size()],0.35)
+	var apartment: bool=floors>=4 and shop_name.is_empty()
 	box(root,Vector3(0,height/2,0),Vector3(width,height,depth),plaster,true)
 	box(root,Vector3(0,-2.0,0),Vector3(width,4.0,depth),mats.brick) # Plinth for sloping streets.
 	box(root,Vector3(0,0.45,depth/2+0.03),Vector3(width,0.9,0.14),mats.brick)
@@ -515,6 +651,32 @@ func building(pos: Vector3, width: float, depth: float, floors: int, variant: in
 				box(root,Vector3(x,y+0.21,depth/2+1.1),Vector3(1.9,0.045,0.045),mats.metal)
 				box(root,Vector3(x+0.5,y-0.6,depth/2+0.75),Vector3(0.6,0.35,0.35),solid(Color("835141")))
 				box(root,Vector3(x+0.5,y-0.3,depth/2+0.75),Vector3(0.65,0.2,0.4),mats.leaf)
+	# Windows on the back and the two ends too, so no wall is blind.
+	var back_columns := int(width/3.0)
+	var side_columns := int(depth/3.2)
+	for f in range(floors):
+		var y := f*3.15+1.75
+		for c in range(back_columns):
+			var x := (c-(back_columns-1)/2.0)*3.0
+			box(root,Vector3(x,y,-depth/2-0.05),Vector3(1.2,1.5,0.12),mats.glass)
+			box(root,Vector3(x,y-0.8,-depth/2-0.12),Vector3(1.4,0.1,0.25),mats.white)
+		for c in range(side_columns):
+			var z := (c-(side_columns-1)/2.0)*3.2
+			for sx in [-1,1]:
+				box(root,Vector3(sx*(width/2+0.05),y,z),Vector3(0.12,1.5,1.1),mats.glass)
+	if apartment:
+		# Flat roof with a parapet and a water tank, like the city's newer blocks.
+		box(root,Vector3(0,height+0.1,0),Vector3(width+0.3,0.2,depth+0.3),mats.white)
+		for side in [-1,1]:
+			box(root,Vector3(0,height+0.55,side*(depth/2+0.05)),Vector3(width+0.3,0.7,0.2),plaster)
+			box(root,Vector3(side*(width/2+0.05),height+0.55,0),Vector3(0.2,0.7,depth+0.3),plaster)
+		cylinder(root,Vector3(width*0.2,height+1.1,-depth*0.15),0.7,1.6,mats.metal)
+		return
+	if floors>=2 and variant%3==1:
+		# Cumba: the upper floor projects over the street on timber brackets.
+		box(root,Vector3(0,3.15+(height-3.15)/2,depth/2+0.55),Vector3(width*0.55,height-3.25,1.1),plaster)
+		for x in [-width*0.2,0.0,width*0.2]:
+			box(root,Vector3(x,3.1,depth/2+0.55),Vector3(0.18,0.25,1.1),mats.wood)
 	# Roof pitch, eaves, seams and chimneys give each facade an actual silhouette.
 	for side in [-1,1]:
 		var roof := box(root,Vector3(0,height+0.9,side*depth/4),Vector3(width+0.9,0.18,depth/2+0.6),mats.roof)
@@ -589,12 +751,34 @@ func build_stalls() -> void:
 			add_child(mesh)
 			mesh.position=spec[0]+Vector3((i%2)*0.35-0.15,1.02,(i/2)*0.3-0.3)
 		text3d(self,spec[1],spec[0]+Vector3(0,2.3,0),45,Color("f1e2bc"))
+	# The liver house sets tables on the pavement: checked cloths, chairs, plates and onions.
+	var cloth := solid(Color("b8312c"),0.9)
+	for z in [-15.0,-11.5,1.5,5.0]:
+		var p := Vector3(-9.6,0.26,z)
+		cylinder(self,p+Vector3(0,0.74,0),0.55,0.05,cloth)
+		cylinder(self,p+Vector3(0,0.37,0),0.06,0.74,mats.metal)
+		for k in range(2):
+			cylinder(self,p+Vector3(0.15-k*0.3,0.78,0.12-k*0.24),0.16,0.02,mats.white)
+			cylinder(self,p+Vector3(0.15-k*0.3,0.8,0.12-k*0.24),0.09,0.03,solid(Color("6b2a1c"),0.7))
+		for a in [0.0,PI]:
+			var chair := Node3D.new()
+			add_child(chair)
+			chair.position=p+Vector3(0,0,cos(a)*0.85)
+			chair.rotation.y=a
+			box(chair,Vector3(0,0.45,0),Vector3(0.45,0.05,0.45),mats.wood)
+			box(chair,Vector3(0,0.75,-0.21),Vector3(0.45,0.55,0.05),mats.wood)
+			for x in [-0.19,0.19]: box(chair,Vector3(x,0.22,0),Vector3(0.04,0.45,0.4),mats.metal)
+	# A grill with a glowing bed of coals beside the counter.
+	box(self,Vector3(-11.2,0.8,-8.2),Vector3(0.9,1.0,1.8),mats.metal,true)
+	box(self,Vector3(-11.2,1.32,-8.2),Vector3(0.75,0.04,1.6),lamp_glow())
 
 func tree(pos: Vector3, variant: int) -> void:
 	# Vary turn and size from the position so every run looks the same.
 	var turn: float=fposmod(pos.x*1.7+pos.z*2.3,TAU)
 	var size: float=0.88+0.26*fposmod(pos.x*0.37+pos.z*0.61,1.0)
-	tree_spots[absi(variant)%2].append(Transform3D(Basis(Vector3.UP,turn).scaled(Vector3.ONE*size),pos))
+	var kind: int=2 if absi(variant)%5==0 else absi(variant)%2
+	if kind<2: size*=0.75+0.6*fposmod(pos.x*0.13-pos.z*0.29,1.0) # young and old trees
+	tree_spots[kind].append(Transform3D(Basis(Vector3.UP,turn).scaled(Vector3.ONE*size),pos))
 
 func bench(pos: Vector3, angle: float) -> void:
 	var root := Node3D.new()
@@ -670,3 +854,21 @@ func near_landmark(id: String,offset: Array) -> Vector3:
 	# A point in the landmark's own frame, measured in metres.
 	var n: Node3D=landmarks.roots[id]
 	return n.position+Basis(Vector3.UP,n.rotation.y)*Vector3(offset[0],0,offset[1])
+
+func cypress_mesh() -> Mesh:
+	# Slim cypress (selvi), common in Edirne's courtyards and cemeteries.
+	if material_cache.has("cypress-mesh"): return material_cache["cypress-mesh"]
+	var t := SurfaceTool.new()
+	t.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var crown := CapsuleMesh.new(); crown.radius=0.95; crown.height=9.0; crown.radial_segments=10; crown.rings=6
+	var trunk := CylinderMesh.new(); trunk.top_radius=0.16; trunk.bottom_radius=0.22; trunk.height=1.6; trunk.radial_segments=6
+	t.append_from(trunk,0,Transform3D(Basis(),Vector3(0,0.8,0)))
+	var leaves := SurfaceTool.new()
+	leaves.begin(Mesh.PRIMITIVE_TRIANGLES)
+	leaves.append_from(crown,0,Transform3D(Basis(),Vector3(0,5.6,0)))
+	var mesh: ArrayMesh=t.commit()
+	mesh.surface_set_material(0,solid(Color("4a3a2a"),0.9))
+	leaves.commit(mesh)
+	mesh.surface_set_material(1,solid(Color("2e4a2a"),0.95))
+	material_cache["cypress-mesh"]=mesh
+	return mesh

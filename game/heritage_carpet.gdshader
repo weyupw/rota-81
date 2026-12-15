@@ -3,6 +3,7 @@ shader_type spatial;
 uniform vec4 color : source_color = vec4(0.45,0.16,0.12,1.0);
 uniform vec4 border_color : source_color = vec4(0.045,0.065,0.14,1.0);
 uniform bool terracotta = false;
+uniform float facing = 0.0; // hall rotation: rows run parallel to the qibla wall
 varying vec3 position_world;
 float hash(vec2 p) { p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float noise(vec2 q) {
@@ -12,6 +13,7 @@ float noise(vec2 q) {
 void vertex() { position_world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; }
 void fragment() {
  vec2 p=position_world.xz;
+ if(!terracotta) { float c=cos(facing); float s=sin(facing); p=vec2(p.x*c-p.y*s,p.x*s+p.y*c); }
  float pixel=max(length(dFdx(p)),length(dFdy(p)));
  float weave=mix(hash(floor(p*260.0)),0.5,clamp(pixel*90.0,0.0,1.0));
  vec3 base;

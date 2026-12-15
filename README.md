@@ -80,6 +80,17 @@ Ses dosyaları lisans belirsizliği nedeniyle depoda yoktur; onlar olmadan rehbe
 
 ## Bu sürüm
 
+### 15 Aralık akşam: şehir ayrıntıları
+
+- Camiler Edirne'nin kıblesine (güneydoğu, yaklaşık 147°) döndü; seccade sıraları her camide mihraba bakıyor. Selimiye ve Üç Şerefeli'de kıble duvarı, Eski Cami ve II. Bayezid'de mihrap çevresi İznik çinisiyle kaplı (temsilî).
+- Araba: kaldırıma tırmanıyor, duvara sürtünce durmak yerine kayıyor, yokuşta tekerlekleriyle yere basıyor, sıçrayınca hızla iniyor; azami hız 120 km/sa.
+- Su seviyesi alçaldı, nehir yatağı derinleşti; köprü kemerleri görünüyor.
+- Eski şehrin sokakları gri taş döşeme, caddeler asfalt; kavşaklardaki boşluklar kapandı. Caddelerde sokak lambaları, ana kavşaklarda çalışan trafik ışıkları var.
+- Evler çeşitlendi: farklı cephe renkleri, cumbalı evler, caddelerde 4–6 katlı apartmanlar, dört cephede pencere. Sokak arkalarına ikinci sıra evler, mahallelere 14 park, servi ağaçları ve iki kat sık ağaç eklendi. Tarihî yapılar birbirinden biraz uzaklaştırıldı.
+- Ali Paşa Çarşısı: taş döşeme, beşik tonoz, kırmızı-beyaz kemerler, iki yanda mallarla dolu dükkânlar, fenerler, dışta kemerli dükkân sırası. Rüstem Paşa Kervansarayı: oda kapıları, şadırvan, ağaçlar, çay masaları.
+- Karaağaç Garı: bekleme salonu gezilebilir; perondaki trene binilip raylar boyunca gidilebilir.
+- Tava ciğercisinin önünde masalar ve ocak var; ciğer ve badem ezmesi durağında oyun parasıyla yemek alınabiliyor.
+
 ### 15 Aralık: gerçek Edirne planı
 
 - Izgara şeklindeki oyun şehri kaldırıldı. Sokaklar, Tunca ve Meriç artık OpenStreetMap verisinden geliyor (`python tools/make_edirne_layout.py`).
