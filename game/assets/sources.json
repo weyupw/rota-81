@@ -44,5 +44,55 @@
     "files": [
       "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CarConcept/glTF-Binary/CarConcept.glb"
     ]
+  },
+  {
+    "asset": "white_plaster_rough_02",
+    "license": "CC0",
+    "page": "https://polyhaven.com/a/white_plaster_rough_02",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_plaster_rough_02/white_plaster_rough_02_diff_1k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_plaster_rough_02/white_plaster_rough_02_nor_gl_1k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_plaster_rough_02/white_plaster_rough_02_rough_1k.jpg"
+    ]
+  },
+  {
+    "asset": "sandstone_blocks_08",
+    "license": "CC0",
+    "page": "https://polyhaven.com/a/sandstone_blocks_08",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sandstone_blocks_08/sandstone_blocks_08_rough_1k.jpg"
+    ]
+  },
+  {
+    "asset": "clay_roof_tiles_02",
+    "license": "CC0",
+    "page": "https://polyhaven.com/a/clay_roof_tiles_02",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_roof_tiles_02/clay_roof_tiles_02_diff_1k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_roof_tiles_02/clay_roof_tiles_02_nor_gl_1k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_roof_tiles_02/clay_roof_tiles_02_rough_1k.jpg"
+    ]
+  },
+  {
+    "asset": "cobblestone_floor_01",
+    "license": "CC0",
+    "page": "https://polyhaven.com/a/cobblestone_floor_01",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cobblestone_floor_01/cobblestone_floor_01_diff_1k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cobblestone_floor_01/cobblestone_floor_01_nor_gl_1k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cobblestone_floor_01/cobblestone_floor_01_rough_1k.jpg"
+    ]
+  },
+  {
+    "asset": "grass_ground",
+    "license": "CC0",
+    "page": "https://polyhaven.com/a/grass_ground",
+    "files": [
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_ground/grass_ground_diff_1k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_ground/grass_ground_nor_gl_1k.jpg",
+      "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_ground/grass_ground_rough_1k.jpg"
+    ]
   }
 ]

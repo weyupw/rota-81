@@ -1406,7 +1406,7 @@ func capture_scene() -> void:
 	for view in views:
 		if "--capture-garage" in OS.get_cmdline_user_args(): break
 		if "--capture-interiors" in OS.get_cmdline_user_args() and not ("interior" in view[0] or view[0]=="street-v3"): continue
-		if "--capture-fast" in OS.get_cmdline_user_args() and view[0] not in ["street-v3","park","edirne-hill","karaagac-hall","karaagac-train","edirne-overview"]: continue
+		if "--capture-fast" in OS.get_cmdline_user_args() and view[0] not in ["street-v3","edirne-hill","selimiye-v2","fountain","eskicami-v2","karaagac-train"]: continue
 		camera.position=view[2]
 		var target: Vector3=view[3]
 		if view[1]!="":

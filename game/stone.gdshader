@@ -1,6 +1,12 @@
 shader_type spatial;
 render_mode cull_back;
-uniform vec3 stone_color : source_color = vec3(0.38,0.34,0.27);
+// Cut limestone: a photo-scanned block texture (Poly Haven, CC0) projected from three
+// sides in world space, tinted to the warm Edirne stone and varied block by block.
+uniform vec3 stone_color : source_color = vec3(0.76,0.68,0.54);
+uniform sampler2D stone_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D stone_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D stone_rough : hint_roughness_r, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float tile = 0.45;
 varying vec3 position_world;
 varying vec3 normal_world;
 float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -9,15 +15,23 @@ void vertex() {
  normal_world=normalize(MODEL_NORMAL_MATRIX*NORMAL);
 }
 void fragment() {
- vec2 p=abs(normal_world.x)>abs(normal_world.z) ? position_world.zy : position_world.xy;
- if (abs(normal_world.y)>0.75) p=position_world.xz;
- float row=floor(p.y/0.48);
- vec2 cell=vec2(p.x/1.05+mod(row,2.0)*0.5,p.y/0.48);
- vec2 f=fract(cell);
- vec2 edge=min(f,1.0-f);
- float joint=1.0-smoothstep(0.013,0.031,min(edge.x,edge.y));
- float block=hash(floor(cell));
- float grain=hash(floor(p*85.0));
- ALBEDO=stone_color*(0.83+block*0.23+grain*0.055)*(1.0-joint*0.22);
- ROUGHNESS=0.91;
+ vec3 w=pow(abs(normal_world),vec3(4.0));
+ w/=w.x+w.y+w.z;
+ vec2 ux=position_world.zy*tile, uy=position_world.xz*tile, uz=position_world.xy*tile;
+ vec3 albedo=texture(stone_albedo,ux).rgb*w.x+texture(stone_albedo,uy).rgb*w.y+texture(stone_albedo,uz).rgb*w.z;
+ float rough=texture(stone_rough,ux).r*w.x+texture(stone_rough,uy).r*w.y+texture(stone_rough,uz).r*w.z;
+ vec3 nrm=texture(stone_normal,ux).rgb*w.x+texture(stone_normal,uy).rgb*w.y+texture(stone_normal,uz).rgb*w.z;
+ // Large-scale weathering so long walls do not repeat visibly.
+ float stain=hash(floor(position_world.xz*0.12)+floor(position_world.y*0.15));
+ float lum=dot(albedo,vec3(0.333));
+ // Keep the scan's joints and grain as light and shade over the honey limestone colour.
+ vec3 chroma=albedo/max(lum,0.05);
+ float shade=clamp(0.8+(lum-0.42)*1.2,0.42,1.15);
+ ALBEDO=stone_color*shade*mix(vec3(1.0),chroma,0.25)*(0.92+stain*0.1);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+ ALBEDO*=1.35;
+#endif
+ NORMAL_MAP=nrm;
+ NORMAL_MAP_DEPTH=0.8;
+ ROUGHNESS=clamp(rough*1.05,0.6,1.0);
 }

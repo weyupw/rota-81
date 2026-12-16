@@ -20,6 +20,9 @@ func _init(world: Node3D) -> void:
 	w=world
 	var stone_material := ShaderMaterial.new()
 	stone_material.shader=load("res://stone.gdshader")
+	stone_material.set_shader_parameter("stone_albedo",load("res://assets/sandstone_blocks_08_color.jpg"))
+	stone_material.set_shader_parameter("stone_normal",load("res://assets/sandstone_blocks_08_normal.jpg"))
+	stone_material.set_shader_parameter("stone_rough",load("res://assets/sandstone_blocks_08_rough.jpg"))
 	stone=stone_material
 	pale=w.solid(Color("d6cbb8"))
 	lead=w.solid(Color("646e73"),0.86,0.04)

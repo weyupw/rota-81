@@ -49,6 +49,17 @@ func surface(id: String, tint: Color, scale_uv: float = 0.33) -> StandardMateria
 	material_cache[key]=m
 	return m
 
+func plaster_surface(paint: Color) -> Material:
+	var key := "plaster:"+paint.to_html()
+	if material_cache.has(key): return material_cache[key]
+	var m := ShaderMaterial.new()
+	m.shader=load("res://plaster.gdshader")
+	m.set_shader_parameter("paint",paint)
+	m.set_shader_parameter("plaster_albedo",load("res://assets/white_plaster_rough_02_color.jpg"))
+	m.set_shader_parameter("plaster_normal",load("res://assets/white_plaster_rough_02_normal.jpg"))
+	material_cache[key]=m
+	return m
+
 func box(parent: Node3D, pos: Vector3, size: Vector3, material: Material, collision: bool = false) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
@@ -97,7 +108,7 @@ func _ready() -> void:
 	mats.paving = surface("concrete_layers_02", Color(0.9,0.86,0.76),0.7)
 	mats.brick = surface("brick_wall_001",Color(0.88,0.84,0.77),0.4)
 	mats.cream = surface("concrete_layers_02",Color(0.88,0.84,0.73),0.25)
-	mats.roof = solid(Color("6d3a29"))
+	mats.roof = surface("clay_roof_tiles_02",Color(0.92,0.82,0.76),0.42)
 	mats.metal = solid(Color("253235"),0.32,0.65)
 	mats.white = solid(Color("dfdbca"))
 	mats.glass = solid(Color("1e3542"),0.17,0.65)
@@ -291,6 +302,8 @@ func build_forecourts() -> void:
 func build_ground() -> void:
 	var lawn := ShaderMaterial.new()
 	lawn.shader=load("res://grass.gdshader")
+	lawn.set_shader_parameter("grass_albedo",load("res://assets/grass_ground_color.jpg"))
+	lawn.set_shader_parameter("grass_normal",load("res://assets/grass_ground_normal.jpg"))
 	var n := grid_n
 	var chunk := 40
 	# Under streets the drawn lawn sits a little lower than the driven ground, so grass
@@ -356,8 +369,7 @@ func build_ground() -> void:
 			body.add_child(shape)
 	# Streets are draped over the ground; bridge decks carry them over the water.
 	var tools := {}
-	var cobble := ShaderMaterial.new()
-	cobble.shader=load("res://cobble.gdshader")
+	var cobble: StandardMaterial3D=surface("cobblestone_floor_01",Color(0.86,0.85,0.83),0.38)
 	for road in layout.roads:
 		# Main avenues are asphalt; the old town's streets are grey stone setts.
 		var material: Material=mats.asphalt if road.kind in ["primary","secondary","trunk"] else cobble
@@ -667,7 +679,7 @@ func building(pos: Vector3, width: float, depth: float, floors: int, variant: in
 	var height := floors*3.15
 	# Edirne facades: ochre, cream, pale pink, sky blue and whitewash beside plain plaster.
 	var colors := [Color("bfb6a1"),Color("d2b47a"),Color("e2d6bd"),Color("d6aea0"),Color("a9bfc8"),Color("e8e4da"),Color("c79a6b"),Color("a89c8e")]
-	var plaster := surface("concrete_layers_02",colors[(variant*3+floors)%colors.size()],0.35)
+	var plaster := plaster_surface(colors[(variant*3+floors)%colors.size()])
 	var apartment: bool=floors>=4 and shop_name.is_empty()
 	box(root,Vector3(0,height/2,0),Vector3(width,height,depth),plaster,true)
 	box(root,Vector3(0,-2.0,0),Vector3(width,4.0,depth),mats.brick) # Plinth for sloping streets.

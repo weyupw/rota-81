@@ -80,7 +80,11 @@ Ses dosyaları lisans belirsizliği nedeniyle depoda yoktur; onlar olmadan rehbe
 
 ## Bu sürüm
 
-### 16 Aralık: garaj, tren ve düzeltmeler
+### 17 Aralık: gerçek dokular
+
+Poly Haven'dan (CC0) beş taranmış doku eklendi: ev sıvası, Selimiye'nin bal rengi kesme taşı, kiremit, Arnavut kaldırımı ve çim. Ev duvarları cephe boyasını korur, dokunun yalnız kabartısı ve lekeleri kullanılır. Cami taşı üç yönden dünya koordinatında yansıtılır ve uzun duvarlarda tekrar görünmesin diye bloklara göre hafifçe değişir. Kullanılmayan elle çizilmiş taş döşeme gölgelendiricisi kaldırıldı.
+
+## 16 Aralık: garaj, tren ve düzeltmeler
 
 - Menüde **Garaj**: Togg T10X ile oyun için tasarlanmış dört özgün araba (Rota Sedan, Hatch, Kamyonet, Klasik 72) dönen platformda gösterilir. Renk seçilir, seçilen araba sürülür ve kayda yazılır; her arabanın azami hızı ve ivmesi farklıdır.
 - Başlangıç sokağında "Edirne'ye Hoş Geldiniz" tak tabelası.
