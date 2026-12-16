@@ -222,14 +222,56 @@ func build_dynamic_sky() -> void:
 	sky3d.camera_exposure=1.15
 	sky3d.sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sky3d.sun.directional_shadow_max_distance=170
+	# Softer sun edges and a longer shadow reach, as in late-afternoon photographs.
+	sky3d.sun.light_angular_distance=0.6
+	sky3d.sun.directional_shadow_max_distance=240
 	var env: Environment=sky3d.environment
-	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
+	apply_realistic_light(env)
+	get_viewport().screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA
+
+func apply_realistic_light(env: Environment) -> void:
+	# Light bouncing off walls and streets (SDFGI), contact shadows in corners (SSAO),
+	# coloured bounce from nearby surfaces (SSIL), thin haze with sun shafts and a
+	# filmic colour response. Only the Forward+ renderer runs this.
+	env.tonemap_mode=Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure=1.05
+	env.sdfgi_enabled=true
+	env.sdfgi_cascades=4
+	env.sdfgi_min_cell_size=0.4
+	env.sdfgi_use_occlusion=true
+	env.sdfgi_energy=0.9
 	env.ssao_enabled=true
-	env.ssao_radius=1.5
-	env.ssao_intensity=1.7
+	env.ssao_radius=1.2
+	env.ssao_intensity=2.0
+	env.ssao_detail=0.6
+	env.ssil_enabled=true
+	env.ssil_radius=4.0
+	env.ssil_intensity=0.8
 	env.ssr_enabled=true
 	env.glow_enabled=true
-	get_viewport().screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA
+	env.glow_intensity=0.45
+	env.glow_bloom=0.04
+	env.volumetric_fog_enabled=true
+	env.volumetric_fog_density=0.0026
+	env.volumetric_fog_albedo=Color("dfe6ea")
+	env.volumetric_fog_anisotropy=0.55
+	env.volumetric_fog_length=180.0
+	env.volumetric_fog_sky_affect=0.15
+	env.adjustment_enabled=true
+	env.adjustment_contrast=1.06
+	env.adjustment_saturation=1.08
+	set_rich_light(rich_light)
+
+var rich_light := true
+
+func set_rich_light(on: bool) -> void:
+	# The three costly effects can be switched off from the menu on slower computers.
+	rich_light=on
+	if sky3d==null: return
+	var env: Environment=sky3d.environment
+	env.sdfgi_enabled=on
+	env.ssil_enabled=on
+	env.volumetric_fog_enabled=on
 
 func load_layout() -> void:
 	# The real Edirne plan, prepared by tools/make_edirne_layout.py from OpenStreetMap.

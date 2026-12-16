@@ -685,6 +685,11 @@ func show_menu() -> void:
 		add_button("Günün saati: "+day_label(),func():
 			world.set_hour(DAY_HOURS[(DAY_HOURS.find(world.hour)+1)%DAY_HOURS.size()])
 			show_menu())
+	if world.sky3d!=null:
+		add_button("Gerçekçi ışık ve pus: "+("açık" if world.rich_light else "kapalı (daha hızlı)"),func():
+			world.set_rich_light(not world.rich_light)
+			save_progress()
+			show_menu())
 	add_button("Ses: "+("açık" if audio_enabled else "kapalı"),func(): audio_enabled=not audio_enabled; show_menu())
 	add_button("Kaynaklar ve kullanılan modeller",show_credits)
 	add_button("Kaydet ve çık",func(): save_progress(); get_tree().quit())
@@ -999,7 +1004,7 @@ func save_progress() -> void:
 	if self_test or capture_test: return
 	var ids: Array[String]=[]
 	for i in learned: ids.append(world.stops[i].id)
-	var data := {"version":2,"completed_ids":ids,"legacy_learned":legacy_learned,"money":money,"passed":passed,"walked":walked,"odometer":odometer,"car":car_id,"car_color":car_color}
+	var data := {"version":2,"completed_ids":ids,"legacy_learned":legacy_learned,"money":money,"passed":passed,"walked":walked,"odometer":odometer,"car":car_id,"car_color":car_color,"rich_light":world.rich_light}
 	if write_save(data,SAVE_FILE)==OK:
 		save_failed=false
 		return
@@ -1037,6 +1042,8 @@ func apply_progress(data: Dictionary) -> void:
 				if world.stops[i].id in ids: learned.append(i)
 		var old: Variant=data.get("legacy_learned",[])
 		if old is Array: legacy_learned=old.duplicate()
+	var saved_light: Variant=data.get("rich_light",true)
+	if saved_light is bool: world.set_rich_light(saved_light)
 	var saved_car: Variant=data.get("car","togg")
 	var saved_color: Variant=data.get("car_color","")
 	if saved_car is String and CarsScript.spec_by_id(saved_car).id==saved_car:
@@ -1363,6 +1370,7 @@ func capture_scene() -> void:
 	hud.hide()
 	stats.hide()
 	prompt.hide()
+	if "--light-off" in OS.get_cmdline_user_args(): world.set_rich_light(false)
 	var suffix := "-low" if RenderingServer.get_current_rendering_method()=="gl_compatibility" else ""
 	# Landmark views are given in each landmark's own frame.
 	var views := [

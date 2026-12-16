@@ -80,7 +80,11 @@ Ses dosyaları lisans belirsizliği nedeniyle depoda yoktur; onlar olmadan rehbe
 
 ## Bu sürüm
 
-### 17 Aralık: gerçek dokular
+### 17 Aralık: ışık ve pus
+
+Yüksek grafik modunda ışık duvarlardan ve sokaklardan seker (SDFGI), köşelerde temas gölgesi (SSAO) ve yakın yüzeylerden renkli yansıma (SSIL) oluşur. Hafif hacimsel pus güneş ışınlarını ve uzaklık hissini verir; AgX renk tepkisi ile güneş gölgeleri yumuşatıldı ve 240 m'ye uzatıldı. Menüdeki "Gerçekçi ışık ve pus" düğmesi ağır etkileri kapatır; seçim kayda yazılır. Görüntü alırken ölçülen kare hızı açıkken yaklaşık %15-20 daha düşüktü (ölçüm sırasında başka bir oyun kopyası açıktı).
+
+## 17 Aralık: gerçek dokular
 
 Poly Haven'dan (CC0) beş taranmış doku eklendi: ev sıvası, Selimiye'nin bal rengi kesme taşı, kiremit, Arnavut kaldırımı ve çim. Ev duvarları cephe boyasını korur, dokunun yalnız kabartısı ve lekeleri kullanılır. Cami taşı üç yönden dünya koordinatında yansıtılır ve uzun duvarlarda tekrar görünmesin diye bloklara göre hafifçe değişir. Kullanılmayan elle çizilmiş taş döşeme gölgelendiricisi kaldırıldı.
 
