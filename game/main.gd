@@ -6,8 +6,16 @@ const NavigationScript = preload("res://navigation.gd")
 const MapScript = preload("res://district_map.gd")
 const TurkeyMap = preload("res://turkey_map.gd")
 const HeritageGuide = preload("res://heritage_guide.gd")
+const CarsScript = preload("res://cars.gd")
+const GarageScript = preload("res://garage.gd")
 var guide: Node
 var togg: Node3D
+var car_id := "togg"
+var car_color := ""
+var car_top := 33.4
+var car_accel := 6.5
+var garage: Control
+var ui_layer: CanvasLayer
 var navigator: RefCounted
 var destination: int = 0
 var route_points := PackedVector3Array()
@@ -41,6 +49,8 @@ var car_touching := false
 var riding_train := false
 var train_speed := 0.0
 var train_heading := 1.0
+var train_leg := 0 # 0 out to the end of the line, 1 back to the platform, 2 arrived
+var train_wait := 0.0
 var odometer: float = 0.0
 var walked: float = 0.0
 var paused: bool = true
@@ -184,9 +194,7 @@ func create_car() -> void:
 	car.position = CAR_START
 	car_visual = Node3D.new()
 	car.add_child(car_visual)
-	togg=ToggScript.new()
-	car_visual.add_child(togg)
-	togg.build(world)
+	build_car_model()
 	for x in [-0.7,0.7]:
 		var light := SpotLight3D.new()
 		car.add_child(light)
@@ -322,8 +330,8 @@ func drive_tick(delta: float) -> void:
 	if Input.is_action_pressed("jump"):
 		car_speed = move_toward(car_speed,0,delta*18)
 	elif throttle != 0:
-		var acceleration := 10.0 if car_speed*throttle<0 else 6.5
-		car_speed = clampf(car_speed+throttle*acceleration*delta,-8.0,33.4)
+		var acceleration := 10.0 if car_speed*throttle<0 else car_accel
+		car_speed = clampf(car_speed+throttle*acceleration*delta,-8.0,car_top)
 	else:
 		car_speed = move_toward(car_speed,0,delta*(0.5+absf(car_speed)*0.04))
 	# Bicycle steering: the yaw depends on wheelbase and actual signed speed.
@@ -408,27 +416,37 @@ func exit_position() -> Vector3:
 	return Vector3.INF
 
 func train_tick(delta: float) -> void:
-	# The train rolls along the platform track to its far end, then waits.
+	# The train runs out to the end of the line, waits, and comes back to the platform.
 	var t: Node3D=world.landmarks.train
-	var end: float=world.landmarks.TRACK_END
-	var left: float=end-t.position.x*train_heading
-	var target: float=clampf(left*0.35+0.6,0.0,9.0) if left>0.4 else 0.0
+	var goal: float=world.landmarks.TRACK_END if train_leg==0 else world.landmarks.TRAIN_REST
+	var left: float=(goal-t.position.x)*train_heading
+	var target: float=clampf(left*0.35+0.6,0.0,12.0) if left>0.4 else 0.0
 	train_speed=move_toward(train_speed,target,delta*(1.6 if target>train_speed else 3.0))
 	t.position.x+=train_heading*train_speed*delta
 	if left<0.4:
-		t.position.x=end*train_heading
+		t.position.x=goal
 		train_speed=0.0
+		if train_leg==0:
+			train_wait+=delta
+			if train_wait>2.5:
+				train_leg=1
+				train_heading=-train_heading
+				train_wait=0.0
+		else: train_leg=2
 	player.position=world.landmarks.train_door()+Vector3(0,1.2,0)
 	player.velocity=Vector3.ZERO
 
 func train_near() -> bool:
 	var t: Node3D=world.landmarks.train
-	return t!=null and not driving and not riding_train and player.position.distance_to(world.landmarks.train_door())<4.5
+	if t==null or driving or riding_train: return false
+	# Anywhere along the coaches on the platform side counts, not just one door.
+	var local: Vector3=t.global_transform.affine_inverse()*player.position
+	return local.x>-31.0 and local.x<1.5 and local.z>0.5 and local.z<6.0 and absf(local.y)<3.5
 
 func interact() -> void:
 	if riding_train:
-		if train_speed>0.05:
-			notify("Tren duruyor, biraz bekle.")
+		if train_speed>0.05 or train_leg<2:
+			notify("Tren perona dönünce inebilirsin.")
 			return
 		riding_train=false
 		avatar.show()
@@ -444,9 +462,11 @@ func interact() -> void:
 		player.set_collision_layer_value(1,false)
 		player.set_collision_mask_value(1,false)
 		var t: Node3D=world.landmarks.train
-		train_heading=1.0 if t.position.x<0 else -1.0
+		train_heading=1.0
+		train_leg=0
+		train_wait=0.0
 		train_speed=0.0
-		notify("Trene bindin. Tren peron boyunca ilerliyor; durunca E ile in.")
+		notify("Trene bindin. Tren hattın sonuna gidip perona dönecek; durunca E ile in.")
 		return
 	if driving:
 		if absf(car_speed)>0.5:
@@ -487,8 +507,50 @@ func update_nearest() -> void:
 			distance=d
 			nearest=i
 
+func build_car_model() -> void:
+	# The driven model follows the garage choice; physics keeps one body for all cars.
+	if togg!=null:
+		car_visual.remove_child(togg)
+		togg.queue_free()
+	var spec: Dictionary=CarsScript.spec_by_id(car_id)
+	if spec.id=="togg": togg=ToggScript.new()
+	else:
+		togg=CarsScript.new()
+		togg.spec=spec
+	car_visual.add_child(togg)
+	togg.build(world)
+	if car_color=="" or not spec.colors.has(car_color): car_color=spec.colors[0]
+	togg.set_paint(car_color)
+	car_top=spec.top
+	car_accel=spec.accel
+
+func car_name() -> String:
+	return CarsScript.spec_by_id(car_id).name
+
+func show_garage() -> void:
+	clear_panel("")
+	panel.hide()
+	garage=GarageScript.new()
+	ui_layer.add_child(garage)
+	garage.setup(world,car_id,car_color)
+	garage.chosen.connect(func(id: String,color: String):
+		car_id=id
+		car_color=color
+		build_car_model()
+		save_progress()
+		close_garage()
+		notify(car_name()+" seçildi. Arabanın yanına gidip E ile bin."))
+	garage.closed.connect(close_garage)
+
+func close_garage() -> void:
+	if garage!=null:
+		garage.queue_free()
+		garage=null
+	show_menu()
+
 func create_ui() -> void:
 	var layer := CanvasLayer.new()
+	ui_layer=layer
 	add_child(layer)
 	var full := Control.new()
 	full.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -610,9 +672,10 @@ func add_button(text: String, callback: Callable) -> Button:
 
 func show_menu() -> void:
 	clear_panel("ROTA 81  /  EDİRNE YOLCULUĞU")
-	add_label("Togg T10X ile tarihî merkezden Karaağaç’a uzan. 16 durağı keşfet, görevleri tamamla ve polis kontrolüne hazırlan. M ile haritayı açıp gideceğin yeri seç.")
+	add_label(car_name()+" ile tarihî merkezden Karaağaç’a uzan. 16 durağı keşfet, görevleri tamamla ve polis kontrolüne hazırlan. M ile haritayı açıp gideceğin yeri seç.")
 	add_label("W A S D · hareket     Fare · etrafa bak\nShift · koş     Boşluk · zıpla / araçta fren\nE · araca veya trene bin, in ya da panoyu oku\nV · kamera değiştir     L · farlar     M · harita\nR · başlangıca dön     Esc · menü",17)
 	add_button("Sokağa çık",resume).grab_focus()
+	add_button("Garaj · araba seç ("+car_name()+")",show_garage)
 	add_button("Harita ve 16 durak",show_map)
 	add_button("Türkiye haritası · 81 il",show_turkey_map)
 	add_button("Gezi defterim",show_journal)
@@ -643,9 +706,10 @@ func resume() -> void:
 	panel.hide()
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
+
 func show_credits() -> void:
 	clear_panel("Kaynaklar")
-	add_label("Godot Engine (MIT).\nYol, duvar dokuları ve gökyüzü: Poly Haven (CC0).\nArazi ve hareketli gökyüzü: Terrain3D ve Sky3D (MIT); Samanyolu görüntüsü ESO/S. Brunier (CC BY 4.0).\nEdirne sokak ve nehir planı ile Türkiye haritası: © OpenStreetMap katkıcıları (ODbL); il sınırları Cihad Turhan.\nTogg T10X: resmî katalogdan boyut ve dış görünüm referansıyla bu oyun için oluşturulan özgün model; üretici CAD verisi değildir.\nTarihî yapılar: Kültür Portalı, Edirne Valiliği, ilgili kurumların mimari açıklamaları ve fotoğraflarına dayanan özgün modeller. Ölçülmüş rölöve veya fotogrametri değildir.\nHer durağın kaynak adresi gezi defterinde bulunur. Model ayrıntıları: ARCHITECTURE.md.",17)
+	add_label("Godot Engine (MIT).\nYol, duvar dokuları ve gökyüzü: Poly Haven (CC0).\nArazi ve hareketli gökyüzü: Terrain3D ve Sky3D (MIT); Samanyolu görüntüsü ESO/S. Brunier (CC BY 4.0).\nEdirne sokak ve nehir planı ile Türkiye haritası: © OpenStreetMap katkıcıları (ODbL); il sınırları Cihad Turhan.\nTogg T10X: resmî katalogdan boyut ve dış görünüm referansıyla bu oyun için oluşturulan özgün model; üretici CAD verisi değildir.\nTarihî yapılar: Kültür Portalı, Edirne Valiliği, ilgili kurumların mimari açıklamaları ve fotoğraflarına dayanan özgün modeller. Ölçülmüş rölöve veya fotogrametri değildir.\nGarajdaki Rota Sedan, Hatch, Kamyonet ve Klasik 72 bu oyun için tasarlanmış özgün gövdelerdir; gerçek bir modelin kopyası değildir.\nHer durağın kaynak adresi gezi defterinde bulunur. Model ayrıntıları: ARCHITECTURE.md.",17)
 	add_button("Menüye dön",show_menu)
 
 func topic_text(index: int) -> String:
@@ -905,7 +969,7 @@ func show_map() -> void:
 func update_hud() -> void:
 	if hud==null: return
 	hud.text="ROTA 81\nEdirne · Tarihin sokaklarında"
-	stats.text="%d ₺   ·   %d / 16 keşif\n%d FPS  ·  %s"%[money,learned.size(),Engine.get_frames_per_second(),"Togg T10X · %.0f km/sa"%(absf(car_speed)*3.6) if driving else "Yaya"]
+	stats.text="%d ₺   ·   %d / 16 keşif\n%d FPS  ·  %s"%[money,learned.size(),Engine.get_frames_per_second(),car_name()+" · %.0f km/sa"%(absf(car_speed)*3.6) if driving else "Yaya"]
 	mini_map.visible=not paused
 	navigation_label.visible=not paused
 	var distance := 0.0
@@ -917,12 +981,13 @@ func update_hud() -> void:
 		var yaw: float=car.rotation.y if driving else camera_yaw
 		var angle := wrapf(atan2(-next.x,-next.z)-yaw,-PI,PI)
 		turn_hint="İleri" if absf(angle)<0.5 else ("Sola" if angle>0 else "Sağa")
-	navigation_label.text="%s · %.0f m\n%s · M: harita"%[world.stops[destination].name,distance,turn_hint]
+	if destination<world.stops.size(): navigation_label.text="%s · %.0f m\n%s · M: harita"%[world.stops[destination].name,distance,turn_hint]
+	else: navigation_label.text="Bütün duraklar tamam · M: harita"
 	if paused: prompt.text=""
 	elif driving: prompt.text="W · ileri     S · geri     A/D · direksiyon     Boşluk · fren     E · in"
-	elif riding_train: prompt.text="Trende · %.0f km/sa"%(train_speed*3.6) if train_speed>0.05 else "E · trenden in"
+	elif riding_train: prompt.text="E · trenden in" if train_leg==2 else "Trende · %.0f km/sa"%(train_speed*3.6)
 	elif train_near(): prompt.text="E · trene bin"
-	elif player.position.distance_to(car.position)<3.5: prompt.text="E · Togg T10X’e bin\nM · harita     Esc · menü"
+	elif player.position.distance_to(car.position)<3.5: prompt.text="E · arabaya bin ("+car_name()+")\nM · harita     Esc · menü"
 	elif nearest>=0: prompt.text="E · "+world.stops[nearest].name
 	else: prompt.text="WASD · yürü     Shift · koş     V · kamera     M · harita     Esc · menü"
 
@@ -934,7 +999,7 @@ func save_progress() -> void:
 	if self_test or capture_test: return
 	var ids: Array[String]=[]
 	for i in learned: ids.append(world.stops[i].id)
-	var data := {"version":2,"completed_ids":ids,"legacy_learned":legacy_learned,"money":money,"passed":passed,"walked":walked,"odometer":odometer}
+	var data := {"version":2,"completed_ids":ids,"legacy_learned":legacy_learned,"money":money,"passed":passed,"walked":walked,"odometer":odometer,"car":car_id,"car_color":car_color}
 	if write_save(data,SAVE_FILE)==OK:
 		save_failed=false
 		return
@@ -972,6 +1037,12 @@ func apply_progress(data: Dictionary) -> void:
 				if world.stops[i].id in ids: learned.append(i)
 		var old: Variant=data.get("legacy_learned",[])
 		if old is Array: legacy_learned=old.duplicate()
+	var saved_car: Variant=data.get("car","togg")
+	var saved_color: Variant=data.get("car_color","")
+	if saved_car is String and CarsScript.spec_by_id(saved_car).id==saved_car:
+		car_id=saved_car
+		car_color=saved_color if saved_color is String else ""
+		if togg!=null: build_car_model()
 	for key in ["walked","odometer"]:
 		var value: Variant=data.get(key,0)
 		if (value is float or value is int) and is_finite(float(value)) and value>=0: set(key,float(value))
@@ -1135,17 +1206,37 @@ func run_tests() -> void:
 	player.set_collision_mask_value(1,true)
 	var train: Node3D=world.landmarks.train
 	var train_start: float=train.position.x
+	player.position=world.landmarks.roots["karaagac"].global_transform*Vector3(-6,1.6,-15)
+	check(train_near(),"Train reachable from the platform middle")
 	player.position=world.landmarks.train_door()+Vector3(0,1,0)
 	paused=false
 	check(train_near(),"Train door reachable")
 	interact()
 	check(riding_train,"Boards the train")
-	for i in range(1300): await get_tree().physics_frame
-	check(absf(train.position.x-train_start)>100,"Train rides along the platform: "+str(snappedf(train.position.x,0.1)))
+	var train_far := 0.0
+	for i in range(2400):
+		await get_tree().physics_frame
+		train_far=maxf(train_far,train.position.x-train_start)
+		if train_leg==2: break
+	check(train_far>40,"Train rides out along the line: "+str(snappedf(train_far,0.1)))
+	check(train_leg==2 and absf(train.position.x-train_start)<1.0,"Train returns to the platform")
 	interact()
 	check(not riding_train,"Gets off the train")
 	for i in range(30): await get_tree().physics_frame
 	check(player.position.y>-1.0,"Platform holds the passenger")
+	# Garage: pick another car, its model and speed limit follow, then go back.
+	show_garage()
+	check(garage!=null and garage.model!=null,"Garage shows a car")
+	garage.pick(1)
+	garage.chosen.emit(CarsScript.SPECS[1].id,CarsScript.SPECS[1].colors[2])
+	await get_tree().process_frame
+	check(togg.name=="Rota Sedan" and is_equal_approx(car_top,36.1) and garage==null,"Garage choice changes the driven car")
+	check(togg.paint_material.albedo_color==Color(CarsScript.SPECS[1].colors[2]),"Garage paint is applied")
+	car_id="togg"
+	car_color=""
+	build_car_model()
+	paused=false
+	panel.hide()
 	paused=true
 	learned.clear()
 	money=0
@@ -1281,7 +1372,7 @@ func capture_scene() -> void:
 		["alipasa-inside","alipasa",Vector3(0,1.8,40),Vector3(0,2.6,-10)],
 		["rustem-court","rustem",Vector3(-14,7,26),Vector3(6,1,-12)],
 		["karaagac-hall","karaagac",Vector3(-2,1.8,9),Vector3(-4,2.5,-6)],
-		["karaagac-train","karaagac",Vector3(-40,5,-32),Vector3(-62,1.5,-19)],
+		["karaagac-train","karaagac",Vector3(-32,3.2,-12.5),Vector3(4,1.6,-18)],
 		["selimiye-interior","selimiye",Vector3(0,1.7,14),Vector3(0,7,-11)],
 		["eskicami-interior","eskicami",Vector3(0,1.7,16),Vector3(-3,6,-13)],
 		["ucserefeli-interior","ucserefeli",Vector3(0,1.7,8),Vector3(-6,5,-7)],
@@ -1313,8 +1404,9 @@ func capture_scene() -> void:
 		["kirkpinar-v2","kirkpinar",Vector3(-59,28,44),Vector3(0,2,0)]
 	]
 	for view in views:
+		if "--capture-garage" in OS.get_cmdline_user_args(): break
 		if "--capture-interiors" in OS.get_cmdline_user_args() and not ("interior" in view[0] or view[0]=="street-v3"): continue
-		if "--capture-fast" in OS.get_cmdline_user_args() and view[0] not in ["togg-front","selimiye-v2","togg-front","selimiye-v2","meric-v2","edirne-overview","edirne-hill","karaagac-train"]: continue
+		if "--capture-fast" in OS.get_cmdline_user_args() and view[0] not in ["street-v3","park","edirne-hill","karaagac-hall","karaagac-train","edirne-overview"]: continue
 		camera.position=view[2]
 		var target: Vector3=view[3]
 		if view[1]!="":
@@ -1335,6 +1427,13 @@ func capture_scene() -> void:
 	for i in range(5): await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("res://../work/turkey-map"+suffix+".png")
+	for pick in [0,3]:
+		show_garage()
+		garage.pick(pick)
+		for i in range(40): await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://../work/garage-%d%s.png"%[pick,suffix])
+		close_garage()
 	show_menu()
 	for i in range(5): await get_tree().process_frame
 	await RenderingServer.frame_post_draw

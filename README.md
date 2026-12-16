@@ -12,7 +12,7 @@
 | ![Selimiye Mosque](docs/selimiye-v2.jpg) | ![Map of the 81 provinces](docs/turkey-map.jpg) |
 | ![Selimiye dome](docs/selimiye-interior-dome.jpg) | ![Bedesten market](docs/bedesten-interior.jpg) |
 
-**Status:** early, playable prototype, 1 of 81 provinces. The other 80 are planned and not built yet. Buildings are stylised studies, not measured reconstructions ([REALISM.md](REALISM.md)). Game text is currently Turkish only.
+**Status:** early, playable prototype, 1 of 81 provinces. The other 80 are planned and not built yet. Buildings are stylised studies, not measured reconstructions ([REALISM.md](REALISM.md)). Plan for more realistic graphics: [GRAFIK-YOL-HARITASI.md](GRAFIK-YOL-HARITASI.md). Game text is currently Turkish only.
 
 ### Why this project
 
@@ -80,7 +80,17 @@ Ses dosyaları lisans belirsizliği nedeniyle depoda yoktur; onlar olmadan rehbe
 
 ## Bu sürüm
 
-### 15 Aralık akşam: şehir ayrıntıları
+### 16 Aralık: garaj, tren ve düzeltmeler
+
+- Menüde **Garaj**: Togg T10X ile oyun için tasarlanmış dört özgün araba (Rota Sedan, Hatch, Kamyonet, Klasik 72) dönen platformda gösterilir. Renk seçilir, seçilen araba sürülür ve kayda yazılır; her arabanın azami hızı ve ivmesi farklıdır.
+- Başlangıç sokağında "Edirne'ye Hoş Geldiniz" tak tabelası.
+- Trafik ışıkları yalnız en az üç kolun ayrıldığı gerçek kavşaklarda, birbirinden en az 110 m uzakta ve her kolun sağ kaldırımında.
+- Sokakların altındaki çim yüzeyi alçaltıldı; çim artık taş ve asfaltın içinden çıkmıyor.
+- Tren peronun ortasında bekler; vagonların peron tarafında E ile binilir, tren hattın sonuna gidip perona döner. Salondan perona rampa, peronda bank, lamba, isim tabelası, saat, kalkış panosu, bagaj arabası ve su vinci.
+- Ağaçlar Blender'da yeniden üretildi: yapraklar dal boyunca dağılır, taç top gibi görünmez. Selvi artık kapsül değil, yaprak kümelerinden oluşan bir model.
+- Daha gerçekçi grafik için yol haritası: [GRAFIK-YOL-HARITASI.md](GRAFIK-YOL-HARITASI.md).
+
+## 15 Aralık akşam: şehir ayrıntıları
 
 - Camiler Edirne'nin kıblesine (güneydoğu, yaklaşık 147°) döndü; seccade sıraları her camide mihraba bakıyor. Selimiye ve Üç Şerefeli'de kıble duvarı, Eski Cami ve II. Bayezid'de mihrap çevresi İznik çinisiyle kaplı (temsilî).
 - Araba: kaldırıma tırmanıyor, duvara sürtünce durmak yerine kayıyor, yokuşta tekerlekleriyle yere basıyor, sıçrayınca hızla iniyor; azami hız 120 km/sa.

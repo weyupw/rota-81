@@ -8,6 +8,7 @@ const WHEELBASE := 2.890
 var wheels: Array[Node3D] = []
 var front_pivots: Array[Node3D] = []
 var brake_material: StandardMaterial3D
+var paint_material: StandardMaterial3D
 var w: Node3D
 
 func material(color: String, rough: float = 0.35, metal: float = 0.0) -> StandardMaterial3D:
@@ -58,12 +59,13 @@ func bar(a: Vector3,b: Vector3,radius: float,mat: Material,parent: Node3D=self) 
 func build(world: Node3D) -> void:
 	w=world
 	name="ToggT10X"
-	var paint := material("376979",0.24,0.65)
+	var paint: StandardMaterial3D=material("376979",0.24,0.65).duplicate()
+	paint_material=paint
 	var black := material("10181c",0.36)
 	var glass := material("182b36",0.12,0.65)
 	var chrome := material("c0c9cc",0.2,0.9)
 	var white := glowing("e5f8ff")
-	brake_material=glowing("e82130")
+	brake_material=glowing("e82130").duplicate()
 	loft([[-2.2995,0.77,0.41,0.86,0.92],[-2.15,0.90,0.32,0.95,1.04],[-1.65,0.943,0.30,1.02,1.10],[-0.95,0.943,0.30,1.02,1.13],[0.4,0.943,0.30,1.03,1.13],[1.5,0.943,0.31,1.04,1.16],[2.15,0.9,0.38,1.04,1.11],[2.2995,0.80,0.45,0.98,1.02]],paint)
 	loft([[-1.07,0.81,1.04,1.09,1.12],[-0.48,0.74,1.05,1.54,1.63],[0.1,0.75,1.05,1.60,1.676],[1.35,0.74,1.05,1.57,1.65],[2.17,0.79,1.02,1.10,1.15]],glass)
 	loft([[-0.47,0.745,1.60,1.62,1.65],[0.1,0.755,1.64,1.65,1.676],[1.13,0.747,1.61,1.63,1.66]],paint)
@@ -151,3 +153,6 @@ func animate(speed: float,steer: float,delta: float,braking: bool) -> void:
 	for pivot in front_pivots: pivot.rotation.y=steer
 	for wheel in wheels: wheel.rotation.x-=speed*delta/0.37
 	brake_material.emission_energy_multiplier=3.5 if braking else 0.9
+
+func set_paint(color: String) -> void:
+	paint_material.albedo_color=Color(color)

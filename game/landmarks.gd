@@ -13,6 +13,7 @@ var interiors: Array[Dictionary]=[]
 var roots: Dictionary={}
 var train: Node3D
 const TRACK_END := 62.0
+const TRAIN_REST := 10.0 # The coaches stand along the middle of the platform.
 const InteriorScript = preload("res://heritage_interiors.gd")
 
 func _init(world: Node3D) -> void:
@@ -540,6 +541,10 @@ func station() -> void:
 	for x in range(-40,41,10):
 		w.cylinder(n,Vector3(x,2.4,-13.5),0.14,3.4,w.mats.metal)
 	w.box(n,Vector3(0,4.15,-14.2),Vector3(90,0.18,5.6),w.mats.roof)
+	# A gentle ramp from the hall's back door up onto the platform.
+	var ramp: MeshInstance3D=w.box(n,Vector3(0,0.3,-10.75),Vector3(8,0.2,2.65),w.mats.paving,true)
+	ramp.rotation.x=-atan2(0.7,2.5)
+	platform_details(n)
 	train=build_train(n)
 
 func station_hall(c: Node3D,warm: Material) -> void:
@@ -577,13 +582,55 @@ func station_hall(c: Node3D,warm: Material) -> void:
 	light.light_energy=1.8
 	light.omni_range=18
 
+func platform_details(n: Node3D) -> void:
+	# Platform furniture: edge line, benches, lamps, name boards, clock, luggage carts,
+	# a departures board, a water crane and a few planters, so the station feels used.
+	var yellow: Material=w.solid(Color("d8b02a"),0.7)
+	var green: Material=w.solid(Color("2f4a36"),0.6)
+	var sign: Material=w.solid(Color("1f3557"),0.5)
+	w.box(n,Vector3(0,0.71,-16.75),Vector3(90,0.02,0.3),yellow)
+	w.box(n,Vector3(0,0.71,-12.2),Vector3(90,0.02,0.12),w.solid(Color("b8b2a4")))
+	for x in range(-40,41,10):
+		var lamp := Vector3(x+5,0.7,-12.6)
+		if absf(lamp.x)>44: continue
+		w.cylinder(n,lamp+Vector3(0,1.6,0),0.06,3.2,green)
+		w.box(n,lamp+Vector3(0,3.3,0),Vector3(0.36,0.36,0.36),w.lamp_glow())
+	for x in [-32.0,-18.0,-4.0,22.0,36.0]:
+		for i in range(4): w.box(n,Vector3(x,1.18,-12.9+i*0.12),Vector3(2.4,0.05,0.1),w.mats.wood)
+		w.box(n,Vector3(x,1.5,-12.4),Vector3(2.4,0.5,0.06),w.mats.wood)
+		for dx in [-1.0,1.0]: w.box(n,Vector3(x+dx,0.95,-12.7),Vector3(0.08,0.5,0.5),green)
+	for x in [-26.0,12.0,30.0]:
+		w.box(n,Vector3(x,3.4,-14.2),Vector3(4.2,0.8,0.12),sign)
+		w.text3d(n,"KARAAĞAÇ",Vector3(x,3.4,-14.13),40,Color("f2f2ee"))
+		var back: Label3D=w.text3d(n,"KARAAĞAÇ",Vector3(x,3.4,-14.27),40,Color("f2f2ee"))
+		back.rotation.y=PI
+		for dx in [-1.9,1.9]: w.cylinder(n,Vector3(x+dx,3.9,-14.2),0.03,1.0,w.mats.metal)
+	w.cylinder(n,Vector3(-10,3.3,-14.2),0.55,0.14,w.solid(Color("f2eee3")),0.55).rotation.x=PI/2
+	w.cylinder(n,Vector3(-10,3.3,-14.2),0.6,0.1,w.mats.metal).rotation.x=PI/2
+	w.box(n,Vector3(4,2.3,-12.25),Vector3(3.4,1.6,0.15),w.solid(Color("15181c"),0.4))
+	w.text3d(n,"KALKIŞ\n09:40  EDİRNE GARI\n11:15  UZUNKÖPRÜ\n14:05  KAPIKULE",Vector3(4,2.3,-12.33),18,Color("ffcf55")).rotation.y=PI
+	for x in [-14.0,26.0]:
+		w.box(n,Vector3(x,1.25,-12.9),Vector3(1.8,0.12,1.0),w.mats.wood)
+		for dz in [-0.45,0.45]:
+			for dx in [-0.7,0.7]: w.cylinder(n,Vector3(x+dx,0.95,-12.9+dz),0.18,0.08,w.mats.metal).rotation.x=PI/2
+		w.box(n,Vector3(x-0.2,1.6,-12.9),Vector3(0.7,0.5,0.5),w.solid(Color("6b4b2e")))
+		w.box(n,Vector3(x+0.4,1.5,-12.9),Vector3(0.5,0.35,0.4),w.solid(Color("3a4a5a")))
+	for x in [-42.0,-38.0,40.0]:
+		w.cylinder(n,Vector3(x,1.1,-12.6),0.45,0.8,w.solid(Color("8a5a3a")),0.55)
+		w.cylinder(n,Vector3(x,1.7,-12.6),0.6,0.7,w.solid(Color("3e6a2c"),0.9),0.2)
+	var crane := Vector3(-48,0,-21)
+	w.cylinder(n,crane+Vector3(0,2.2,0),0.22,4.4,green)
+	w.box(n,crane+Vector3(0,4.3,1.0),Vector3(0.25,0.25,2.2),green)
+	w.cylinder(n,Vector3(-58,4,-27),2.2,3.0,w.solid(Color("5b4434")))
+	for a in range(4): w.cylinder(n,Vector3(-58+cos(a*PI/2)*1.8,1.25,-27+sin(a*PI/2)*1.8),0.15,2.5,w.mats.metal)
+
 func build_train(n: Node3D) -> Node3D:
 	# A generic steam locomotive and two coaches; no operator livery is copied.
 	var t := Node3D.new()
 	t.name="Train"
 	t.set_meta("moving",true)
 	n.add_child(t)
-	t.position=Vector3(-TRACK_END,0.3,-19)
+	t.position=Vector3(TRAIN_REST,0.3,-19)
 	var body: Material=w.solid(Color("7a2a22"),0.6)
 	var cream: Material=w.solid(Color("e2d6b8"),0.7)
 	var black: Material=w.solid(Color("1d1d1f"),0.5,0.3)
@@ -605,8 +652,12 @@ func build_train(n: Node3D) -> Node3D:
 		for x in [x0-5.5,x0+5.5]:
 			for z in [-1.2,1.2]: w.cylinder(t,Vector3(x,0.5,z),0.5,0.2,black).rotation.x=PI/2
 		for i in range(4): w.box(t,Vector3(x0-4.5+i*3,1.9,0),Vector3(0.9,0.9,2.4),w.solid(Color("5a3a2a"),0.8))
-	# Door of the first coach, on the platform side.
-	w.box(t,Vector3(-1.2,1.9,1.47),Vector3(1.1,2.3,0.06),w.mats.wood)
+	# Doors on the platform side of both coaches, lit so they read from the platform.
+	for x in [-1.2,-16.7]:
+		w.box(t,Vector3(x,1.9,1.47),Vector3(1.1,2.3,0.06),w.mats.wood)
+		w.box(t,Vector3(x,3.25,1.5),Vector3(0.9,0.18,0.06),w.lamp_glow())
+		w.box(t,Vector3(x,0.45,2.0),Vector3(1.2,0.12,0.7),w.mats.metal)
+	w.text3d(t,"E · TRENE BİN",Vector3(-1.2,3.7,1.6),34,Color("f4e7c4"))
 	return t
 
 func train_door() -> Vector3:

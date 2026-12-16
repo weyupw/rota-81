@@ -293,18 +293,36 @@ func build_ground() -> void:
 	lawn.shader=load("res://grass.gdshader")
 	var n := grid_n
 	var chunk := 40
+	# Under streets the drawn lawn sits a little lower than the driven ground, so grass
+	# never pokes through the paving on bumps between samples.
+	var sink := PackedFloat32Array()
+	sink.resize(n*n)
+	for road in layout.roads:
+		var reach: float=road.width/2.0+3.0
+		for s in range(road.points.size()-1):
+			var a := Vector2(road.points[s][0],road.points[s][1])
+			var b := Vector2(road.points[s+1][0],road.points[s+1][1])
+			var lo := (Vector2(minf(a.x,b.x),minf(a.y,b.y))-Vector2(reach,reach)+Vector2(grid_half,grid_half))/grid_step
+			var hi := (Vector2(maxf(a.x,b.x),maxf(a.y,b.y))+Vector2(reach,reach)+Vector2(grid_half,grid_half))/grid_step
+			for gj in range(maxi(0,floori(lo.y)),mini(n,ceili(hi.y)+1)):
+				for gi in range(maxi(0,floori(lo.x)),mini(n,ceili(hi.x)+1)):
+					var q := Vector2(-grid_half+gi*grid_step,-grid_half+gj*grid_step)
+					if Geometry2D.get_closest_point_to_segment(q,a,b).distance_to(q)<reach:
+						sink[gj*n+gi]=0.22
 	for cj in range(0,n-1,chunk):
 		for ci in range(0,n-1,chunk):
 			var w := mini(chunk,n-1-ci)+1
 			var d := mini(chunk,n-1-cj)+1
 			var verts := PackedVector3Array()
+			var solid_verts := PackedVector3Array()
 			var normals := PackedVector3Array()
 			var index := PackedInt32Array()
 			for j in range(d):
 				for i in range(w):
 					var gi := ci+i
 					var gj := cj+j
-					verts.append(Vector3(-grid_half+gi*grid_step,heights[gj*n+gi],-grid_half+gj*grid_step))
+					solid_verts.append(Vector3(-grid_half+gi*grid_step,heights[gj*n+gi],-grid_half+gj*grid_step))
+					verts.append(solid_verts[-1]-Vector3(0,sink[gj*n+gi],0))
 					var left: float=heights[gj*n+maxi(gi-1,0)]
 					var right: float=heights[gj*n+mini(gi+1,n-1)]
 					var up: float=heights[maxi(gj-1,0)*n+gi]
@@ -329,7 +347,10 @@ func build_ground() -> void:
 			var body := StaticBody3D.new()
 			add_child(body)
 			var shape := CollisionShape3D.new()
-			var faces: ConcavePolygonShape3D=mesh.create_trimesh_shape()
+			var faces := ConcavePolygonShape3D.new()
+			var tri := PackedVector3Array()
+			for k in index: tri.append(solid_verts[k])
+			faces.set_faces(tri)
 			faces.backface_collision=true
 			shape.shape=faces
 			body.add_child(shape)
@@ -360,7 +381,7 @@ func ribbon(tool: SurfaceTool,points: Array,half_width: float,lift: float,drape:
 	for s in range(points.size()-1):
 		var a := Vector2(points[s][0],points[s][1])
 		var b := Vector2(points[s+1][0],points[s+1][1])
-		var count := maxi(1,ceili(a.distance_to(b)/(3.0 if drape else 8.0)))
+		var count := maxi(1,ceili(a.distance_to(b)/(2.5 if drape else 8.0)))
 		for i in range(count): samples.append(a.lerp(b,float(i)/count))
 	samples.append(Vector2(points[-1][0],points[-1][1]))
 	for i in range(samples.size()-1):
@@ -443,7 +464,7 @@ func plant_trees() -> void:
 		for key in groups:
 			var many := MultiMesh.new()
 			many.transform_format=MultiMesh.TRANSFORM_3D
-			many.mesh=model_mesh(["tree_a","tree_b"][i]) if i<2 else cypress_mesh()
+			many.mesh=model_mesh(["tree_a","tree_b","cypress"][i])
 			many.instance_count=groups[key].size()
 			for k in range(groups[key].size()): many.set_instance_transform(k,groups[key][k])
 			var node := MultiMeshInstance3D.new()
@@ -525,36 +546,55 @@ func build_roads() -> void:
 		var wall := box(self,spec[0],spec[1],mats.white,true)
 		wall.visible=false
 
+var traffic_light_count: int = 0
+
 func build_traffic_lights() -> void:
-	# Signals where three or more avenue pieces meet.
+	# Signals only at real crossings: three or more avenue arms leaving in clearly
+	# different directions, nearby candidates merged, and crossings kept apart.
 	var ends := {}
 	for road in layout.roads:
 		if road.width<10: continue
-		for point in [road.points[0],road.points[-1]]:
-			var key := Vector2i(roundi(point[0]/4),roundi(point[1]/4))
+		var pts: Array=road.points
+		for i in [0,pts.size()-1]:
+			var p := Vector2(pts[i][0],pts[i][1])
+			var q := Vector2(pts[1][0],pts[1][1]) if i==0 else Vector2(pts[-2][0],pts[-2][1])
+			var key := Vector2i(roundi(p.x/6),roundi(p.y/6))
 			if not ends.has(key): ends[key]=[]
-			ends[key].append(road)
+			ends[key].append([p,(q-p).normalized(),float(road.width)])
 	for k in range(3):
 		var m: StandardMaterial3D=solid([Color("c0221a"),Color("e0a21c"),Color("2aa64a")][k],0.3).duplicate()
 		m.emission_enabled=true
 		m.emission=m.albedo_color
 		signal_lamps.append(m)
+	var placed: Array=[]
 	for key in ends:
-		if ends[key].size()<3: continue
-		var c := Vector2(key)*4
-		var h: float=height_at(c.x,c.y)
-		if h< -0.3: continue
-		var width: float=ends[key][0].width
-		for corner in [Vector2(1,1),Vector2(-1,-1)]:
-			var p: Vector2=c+corner*(width/2+1.5)
+		var arms: Array=[]
+		for e in ends[key]:
+			var fresh := true
+			for a in arms:
+				if a[1].dot(e[1])>0.77: fresh=false
+			if fresh: arms.append(e)
+		if arms.size()<3: continue
+		var c: Vector2=arms[0][0]
+		var near := false
+		for o in placed:
+			if o.distance_to(c)<110.0: near=true
+		if near or height_at(c.x,c.y)< -0.3 or c.length()>780.0: continue
+		placed.append(c)
+		for a in arms:
+			# One pole per arm, on the kerb to the driver's right, facing oncoming cars.
+			var dir: Vector2=a[1]
+			var right := Vector2(-dir.y,dir.x)
+			var p: Vector2=c+dir*(a[2]*0.5+4.0)+right*(a[2]*0.5+0.9)
 			var pole := Node3D.new()
 			add_child(pole)
 			pole.position=Vector3(p.x,height_at(p.x,p.y),p.y)
-			pole.rotation.y=atan2(-corner.x,-corner.y)
+			pole.rotation.y=atan2(dir.x,dir.y)
 			cylinder(pole,Vector3(0,1.8,0),0.07,3.6,mats.metal)
 			box(pole,Vector3(0,3.9,0),Vector3(0.36,1.05,0.3),solid(Color("1d1f21"),0.6))
 			for k in range(3):
 				cylinder(pole,Vector3(0,4.25-k*0.33,0.16),0.11,0.05,signal_lamps[k]).rotation.x=PI/2
+	traffic_light_count=placed.size()
 
 func _process(delta: float) -> void:
 	# All signals share one cycle: green 8 s, amber 2 s, red 8 s.
@@ -791,7 +831,28 @@ func bench(pos: Vector3, angle: float) -> void:
 	for x in [-0.65,0.65]:
 		box(root,Vector3(x,0.23,0.25),Vector3(0.08,0.46,0.6),mats.metal)
 
+func welcome_sign(at: Vector3) -> void:
+	# Town gateway over the starting street: two stone pillars and a board between them.
+	var root := Node3D.new()
+	add_child(root)
+	root.position=at+Vector3(0,height_at(at.x,at.z),0)
+	var stone_mat: Material=solid(Color("cbb995"),0.85)
+	var board: Material=solid(Color("1f4f8a"),0.5)
+	for side in [-1,1]:
+		box(root,Vector3(side*11.9,3.4,0),Vector3(1.1,6.8,1.1),stone_mat,true)
+		box(root,Vector3(side*11.9,0.25,0),Vector3(1.5,0.5,1.5),stone_mat)
+		box(root,Vector3(side*11.9,6.95,0),Vector3(1.4,0.3,1.4),stone_mat)
+		cylinder(root,Vector3(side*11.9,7.4,0),0.45,0.6,solid(Color("6d7f86"),0.5,0.3),0.0)
+	box(root,Vector3(0,5.6,0),Vector3(22.8,2.2,0.35),board)
+	box(root,Vector3(0,5.6,0),Vector3(23.2,2.5,0.25),solid(Color("e8e2d2")))
+	for face in [1,-1]:
+		var title := text3d(root,"EDİRNE'YE HOŞ GELDİNİZ",Vector3(0,6.0,face*0.19),150,Color("ffffff"))
+		title.rotation.y=0.0 if face==1 else PI
+		var line := text3d(root,"Selimiye'nin, Kırkpınar'ın ve ciğerin şehri",Vector3(0,5.05,face*0.19),62,Color("f2d27a"))
+		line.rotation.y=0.0 if face==1 else PI
+
 func build_street_atmosphere() -> void:
+	welcome_sign(Vector3(0,0,30))
 	# Keep the driving lanes and the 1.5 m pedestrian strip next to the kerb clear.
 	for side in [-1,1]:
 		for z in [-18,16,72]:
@@ -855,20 +916,3 @@ func near_landmark(id: String,offset: Array) -> Vector3:
 	var n: Node3D=landmarks.roots[id]
 	return n.position+Basis(Vector3.UP,n.rotation.y)*Vector3(offset[0],0,offset[1])
 
-func cypress_mesh() -> Mesh:
-	# Slim cypress (selvi), common in Edirne's courtyards and cemeteries.
-	if material_cache.has("cypress-mesh"): return material_cache["cypress-mesh"]
-	var t := SurfaceTool.new()
-	t.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var crown := CapsuleMesh.new(); crown.radius=0.95; crown.height=9.0; crown.radial_segments=10; crown.rings=6
-	var trunk := CylinderMesh.new(); trunk.top_radius=0.16; trunk.bottom_radius=0.22; trunk.height=1.6; trunk.radial_segments=6
-	t.append_from(trunk,0,Transform3D(Basis(),Vector3(0,0.8,0)))
-	var leaves := SurfaceTool.new()
-	leaves.begin(Mesh.PRIMITIVE_TRIANGLES)
-	leaves.append_from(crown,0,Transform3D(Basis(),Vector3(0,5.6,0)))
-	var mesh: ArrayMesh=t.commit()
-	mesh.surface_set_material(0,solid(Color("4a3a2a"),0.9))
-	leaves.commit(mesh)
-	mesh.surface_set_material(1,solid(Color("2e4a2a"),0.95))
-	material_cache["cypress-mesh"]=mesh
-	return mesh

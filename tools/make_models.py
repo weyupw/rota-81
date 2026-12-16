@@ -107,15 +107,19 @@ def tree(name, seed, height, spread, green):
         verts.extend(v)
         faces.extend(tuple(i + base for i in q) for q in f)
         if level == 2:
-            tips.extend((pts[3], pts[5]))
+            # Leaves line the outer half of each twig instead of one ball at its tip,
+            # so the crown reads as an open, ragged canopy rather than green spheres.
+            tips.extend(pts[2:])
             return
-        count = 7 if level == 0 else 3
+        count = 9 if level == 0 else 4
         turn = rnd.uniform(0, math.tau)
         for k in range(count):
             a = turn + k * 2.4
             at = pts[3 + k % 3] if level == 0 else pts[2 + k % 4]
             out = Vector((math.cos(a), math.sin(a), rnd.uniform(.35, .95)))
-            branch(at, out * 0.8 + d * 0.35, spread * (1 if level == 0 else 0.62) * rnd.uniform(.8, 1.1), radius * 0.36, level + 1)
+            if level == 1 and rnd.random() < .2:
+                continue  # a few missing twigs leave gaps in the crown
+            branch(at, out * 0.8 + d * 0.35, spread * (1 if level == 0 else 0.62) * rnd.uniform(.7, 1.25), radius * 0.36, level + 1)
 
     # Root flare, then the trunk.
     v, f = tube([Vector((0, 0, -.15)), Vector((0, 0, .15)), Vector((0, 0, .6))], [.46, .34, .25], 10)
@@ -126,9 +130,9 @@ def tree(name, seed, height, spread, green):
     mid = sum(tips, Vector()) / len(tips)
     sets = [([], [], []) for _ in leaves]
     for tip in tips:
-        for _ in range(88):
-            o = Vector([rnd.gauss(0, 1) for _ in range(3)]).normalized() * rnd.uniform(.2, 1) ** .5
-            c = tip + Vector((o.x * .95, o.y * .95, o.z * .7))
+        for _ in range(rnd.randint(14, 30)):
+            o = Vector([rnd.gauss(0, 1) for _ in range(3)]).normalized() * rnd.uniform(.15, 1) ** .5
+            c = tip + Vector((o.x * .75, o.y * .75, o.z * .45 - .12))
             out = (c - mid).normalized()
             q = Matrix.Rotation(rnd.uniform(0, math.tau), 3, Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))).normalized())
             s = rnd.uniform(.12, .2)
@@ -202,7 +206,38 @@ def fountain():
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
+def cypress():
+    # Mediterranean cypress: a narrow flame of upturned sprays around a straight stem.
+    rnd = random.Random(7)
+    bark = material("Bark", (0.17, 0.12, 0.08), 0.95)
+    leaves = [material(f"Leaf{i}", c, 0.8, True) for i, c in enumerate(((0.035, 0.06, 0.025), (0.05, 0.085, 0.032), (0.075, 0.11, 0.04)))]
+    v, f = tube([Vector((0, 0, -.1)), Vector((0, 0, 1.2)), Vector((0, 0, 9.5))], [.24, .18, .04], 8)
+    add("Wood", v, f, bark, 80)
+    sets = [([], [], []) for _ in leaves]
+    for _ in range(2600):
+        z = rnd.uniform(.9, 10.6)
+        t = (z - .9) / 9.7
+        width = 1.05 * math.sin(math.pi * min(1, t * 1.25 + .08)) ** .8 * (1 - .55 * t) + .08
+        a = rnd.uniform(0, math.tau)
+        rr = width * rnd.uniform(.35, 1) ** .4
+        c = Vector((math.cos(a) * rr, math.sin(a) * rr, z))
+        out = Vector((math.cos(a), math.sin(a), .5)).normalized()
+        q = Matrix.Rotation(rnd.uniform(-.4, .4), 3, 'X') @ Matrix.Rotation(a, 3, 'Z') @ Matrix.Rotation(-1.2, 3, 'Y')
+        s = rnd.uniform(.16, .26)
+        shade = 0 if rr < width * .6 else (2 if rnd.random() < .35 else 1)
+        lv, lf, ln = sets[shade]
+        base = len(lv)
+        for x, y, zz in ((-1.4, 0, 0), (0, -.5, .12), (1.4, 0, 0), (0, .5, .12)):
+            lv.append(c + q @ Vector((x * s, y * s, zz * s)))
+            ln.append(tuple(out))
+        lf.append((base, base + 1, base + 2, base + 3))
+    for m, (lv, lf, ln) in zip(leaves, sets):
+        add(m.name, lv, lf, m, normals=ln)
+    save("cypress")
+
+
 tree("tree_a", 4, 6.4, 2.3, (0.10, 0.155, 0.022))
 tree("tree_b", 11, 7.4, 2.0, (0.13, 0.165, 0.025))
 column()
 fountain()
+cypress()
