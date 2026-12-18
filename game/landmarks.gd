@@ -177,16 +177,18 @@ func minaret(n: Node3D,p: Vector3,height: float,balconies: int,pattern: int=0) -
 	w.cylinder(n,p+Vector3(0,7+shaft+height*0.09,0),0.88,height*0.18,lead,0.015)
 	w.cylinder(n,p+Vector3(0,7+shaft+height*0.18+0.4,0),0.035,0.8,w.solid(Color("bba26b")))
 
-func arcade(n: Node3D,p: Vector3,bays: int,step: float,rotation_y: float=0.0,level: float=0.0,roof_domes: bool=true) -> void:
+func arcade(n: Node3D,p: Vector3,bays: int,step: float,rotation_y: float=0.0,level: float=0.0,roof_domes: bool=true,slab: bool=true,height: float=-1.0) -> void:
 	var row := Node3D.new()
 	n.add_child(row)
 	row.position=p+Vector3(0,level,0)
 	row.rotation.y=rotation_y
 	if not roof_domes: row.scale.y=0.62
+	if height>0.0: row.scale.y=height
 	for i in range(bays+1): w.cylinder(row,Vector3((i-bays/2.0)*step,2.6,0),0.29,5.2,pale)
 	for i in range(bays):
 		var x: float=(i-(bays-1)/2.0)*step
 		arch(row,Vector3(x,5.0,0),step/2-0.25,2,0.3,0.5,stone)
+		if not slab: continue
 		w.box(row,Vector3(x,7.35,-step/2),Vector3(step,0.4,step),stone)
 		if roof_domes: dome(row,Vector3(x,7.6,-step/2),step*0.48,step*0.37)
 
@@ -415,10 +417,24 @@ func caravan() -> void:
 		w.box(n,Vector3(side*19,5,34),Vector3(30,10,8),brick,true)
 	w.box(n,Vector3(0,5,-37.6),Vector3(54,10,0.8),brick,true)
 	w.box(n,Vector3(0,7.3,-33.6),Vector3(54,5.4,7.2),brick,true) # Above the back shops.
-	for level in [0,4.5]:
-		arcade(n,Vector3(-25,0,0),9,7.5,PI/2,level,level>0)
-		arcade(n,Vector3(25,0,0),9,7.5,-PI/2,level,level>0)
-		arcade(n,Vector3(0,0,-27),7,7,PI,level,level>0)
+	# Two storeys of arcades: the lower one stops under the upper floor, the upper one
+	# under a closed gallery roof. Domes crown the shop rooms, one per room.
+	for level in [0.0,4.6]:
+		var tall: float=0.57 if level<1.0 else 0.6
+		arcade(n,Vector3(-25,0,0),9,7.5,PI/2,level,false,false,tall)
+		arcade(n,Vector3(25,0,0),9,7.5,-PI/2,level,false,false,tall)
+		arcade(n,Vector3(0,0,-27),7,7,PI,level,false,false,tall)
+	for side in [-1,1]:
+		w.box(n,Vector3(side*25.85,9.65,0),Vector3(2.7,0.3,60.4),stone)
+		w.box(n,Vector3(side*25.0,9.25,0),Vector3(0.5,0.5,60.4),pale)
+		w.box(n,Vector3(side*24.55,9.85,0),Vector3(0.2,0.3,60.4),pale)
+		for i in range(8):
+			dome(n,Vector3(side*30.6,9.8,(i-3.5)*7.5),3.1,2.4)
+	w.box(n,Vector3(0,9.65,-28.4),Vector3(51.4,0.3,3.2),stone)
+	w.box(n,Vector3(0,9.25,-27.0),Vector3(51.4,0.5,0.5),pale)
+	w.box(n,Vector3(0,9.85,-26.85),Vector3(51.4,0.3,0.2),pale)
+	for i in range(7):
+		dome(n,Vector3((i-3)*54.0/7,10.0,-33.6),3.1,2.4)
 	for y in [1,3,5,7,9]:
 		for side in [-1,1]:
 			w.box(n,Vector3(side*35.05,y,0),Vector3(0.1,0.22,76),pale)
