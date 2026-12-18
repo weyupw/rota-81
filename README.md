@@ -80,7 +80,11 @@ Ses dosyaları lisans belirsizliği nedeniyle depoda yoktur; onlar olmadan rehbe
 
 ## Bu sürüm
 
-### 18 Aralık: Blender'da Edirne evleri
+### 18 Aralık: Rüstem Paşa Kervansarayı'nda çarşı ve üst kat
+
+Hanın iki katlı galerisinde 30'dan fazla dükkân var: bakırcı, halıcı, baharatçı, meyve sabunu, badem ezmesi, süpürgeci, aynacı, lokumcu, kahveci ve diğerleri. Her birinde tezgâh, raflarda mal, tente, ışık ve isim tabelası bulunur; avluda on renkli tezgâh daha durur. Avlunun batı yanındaki taş merdivenle üst kata çıkılır; üst galeride korkuluklu bir yürüme yolu ve dükkânlar var. Yamaçtaki evler artık en yüksek zemine oturur, alçak tarafı taş temel doldurur.
+
+## 18 Aralık: Blender'da Edirne evleri
 
 Mahallelerdeki 1-3 katlı kutu evlerin yerini `tools/make_models.py` ile Blender'da üretilen altı geleneksel ev aldı: tek katlı ev, cumbalı ev, üst katı ahşap eli böğründelerle sokağa taşan çıkmalı ev, taş zeminli ve hımış (açık ahşap iskeletli) konak ve bunların üç katlı halleri. Hepsinde kırma kiremit çatı, geniş ahşap saçak, kepenkli ve demir parmaklıklı zemin kat pencereleri, taş basamaklı kapı ve dört cephede pencere var. Duvarlar evin kendi cephe rengini, çatı ve taş oyunun gerçek dokularını kullanır. 4 kat ve üstü apartmanlar ile dükkânlar değişmedi.
 

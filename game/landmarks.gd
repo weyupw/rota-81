@@ -431,6 +431,26 @@ func caravan() -> void:
 			var x: float=(i-3)*7.0
 			w.box(n,Vector3(x,level+1.15,-29.95),Vector3(1.2,2.3,0.12),w.mats.wood)
 			w.box(n,Vector3(x+2.2,level+1.8,-29.95),Vector3(0.8,1.0,0.12),w.mats.glass)
+	# Shops on both floors of the galleries, market stalls in the courtyard.
+	var shop_i := 0
+	for level in [0.16,4.6]:
+		for side in [-1,1]:
+			for i in range(9):
+				var z: float=(i-4)*7.5
+				if level>1.0 and side==-1 and absf(z-11.25)<4.0: continue
+				if level>1.0 and (i==0 or i==8): continue
+				han_shop(n,Vector3(side*26.85,level,z+0.3),-side*PI/2,HAN_SHOPS[shop_i%HAN_SHOPS.size()],shop_i)
+				shop_i+=1
+		if level<1.0:
+			for i in range(7):
+				if i==3: continue
+				han_shop(n,Vector3((i-3)*7.0+0.3,level,-29.85),0.0,HAN_SHOPS[shop_i%HAN_SHOPS.size()],shop_i)
+				shop_i+=1
+	for i in range(5):
+		var z: float=(i-2)*9.0-2.0
+		han_stall(n,Vector3(-17.5,0.16,z),PI/2,HAN_SHOPS[(i*3)%HAN_SHOPS.size()],i)
+		han_stall(n,Vector3(17.5,0.16,z),-PI/2,HAN_SHOPS[(i*3+7)%HAN_SHOPS.size()],i+2)
+	han_upper_floor(n)
 	w.model(n,"fountain",Vector3(0,0.16,0))
 	for p in [Vector3(-12,0,-14),Vector3(12,0,-14),Vector3(-12,0,16),Vector3(12,0,16)]:
 		w.tree(n.transform*p,int(p.x+p.z))
@@ -440,6 +460,129 @@ func caravan() -> void:
 		for k in range(4):
 			var a: float=k*PI/2+0.4
 			w.cylinder(n,p+Vector3(cos(a)*0.85,0.22,sin(a)*0.85),0.18,0.44,w.mats.wood)
+
+const HAN_SHOPS := [
+	["BAKIRCI","copper"],["HALICI","carpet"],["BAHARATÇI","spice"],["MEYVE SABUNU","soap"],
+	["BADEM EZMESİ","sweet"],["SÜPÜRGECİ","broom"],["AYNACI","mirror"],["LOKUMCU","sweet"],
+	["AKTAR","spice"],["KUMAŞÇI","cloth"],["TESPİHÇİ","beads"],["KİTAPÇI","book"],
+	["HEDİYELİK","copper"],["KAHVECİ","coffee"],["SEMERCİ","cloth"],["TÜRK KAHVESİ","coffee"],
+]
+
+func han_goods(kind: String) -> Array:
+	match kind:
+		"copper": return [Color("b8733e"),Color("c98b4f"),Color("8f5530")]
+		"carpet": return [Color("8e2f2b"),Color("2f4a74"),Color("b88a3e")]
+		"spice": return [Color("c0392b"),Color("e0a526"),Color("6b8e23")]
+		"soap": return [Color("f2c94c"),Color("eb8fb0"),Color("8fd19e")]
+		"sweet": return [Color("f3e5c8"),Color("e9a6b8"),Color("c9e3b0")]
+		"broom": return [Color("d9b85c"),Color("b38b3a"),Color("e6cf8b")]
+		"mirror": return [Color("c8d6dc"),Color("b08d57"),Color("9fb5be")]
+		"cloth": return [Color("6c3483"),Color("1f618d"),Color("d35400")]
+		"beads": return [Color("5d4037"),Color("1e8449"),Color("b03a2e")]
+		"book": return [Color("7b241c"),Color("1a5276"),Color("7d6608")]
+		_: return [Color("4e342e"),Color("8d6e63"),Color("d7ccc8")]
+
+func han_shop(n: Node3D,pos: Vector3,turn: float,shop: Array,index: int) -> void:
+	# A shop opening onto the gallery: counter, wall shelves full of goods, an awning
+	# and a hanging name board. Built facing +z, then turned to face the courtyard.
+	var s := Node3D.new()
+	n.add_child(s)
+	s.position=pos
+	s.rotation.y=turn
+	var goods: Array=han_goods(shop[1])
+	w.box(s,Vector3(1.9,0.5,0.45),Vector3(2.2,1.0,0.7),w.mats.wood,true)
+	w.box(s,Vector3(1.9,1.03,0.45),Vector3(2.3,0.06,0.8),w.solid(Color("5b3a22")))
+	for k in range(6):
+		var g: Color=goods[(k+index)%3]
+		if shop[1] in ["copper","mirror","coffee"]:
+			w.cylinder(s,Vector3(1.05+k*0.34,1.2,0.45),0.13,0.28,w.solid(g,0.35,0.6 if shop[1]=="copper" else 0.0))
+		else:
+			w.box(s,Vector3(1.05+k*0.34,1.15,0.45),Vector3(0.28,0.18,0.3),w.solid(g))
+	for row in range(3):
+		w.box(s,Vector3(-1.9,0.7+row*0.6,0.12),Vector3(1.8,0.05,0.3),w.mats.wood)
+		for k in range(5):
+			var g: Color=goods[(k+row+index)%3]
+			if shop[1]=="carpet":
+				w.box(s,Vector3(-2.6+k*0.36,0.86+row*0.6,0.15),Vector3(0.3,0.26,0.26),w.solid(g))
+			elif shop[1]=="broom":
+				w.box(s,Vector3(-2.6+k*0.36,1.05+row*0.6,0.15),Vector3(0.08,0.65,0.08),w.solid(g))
+			else:
+				w.box(s,Vector3(-2.6+k*0.36,0.83+row*0.6,0.15),Vector3(0.22,0.2,0.2),w.solid(g))
+	if shop[1]=="carpet":
+		for k in range(2):
+			w.box(s,Vector3(-1.9+k*3.8,1.6,0.05),Vector3(1.3,2.0,0.04),w.solid(goods[k]))
+	var awning: Color=[Color("7b2d26"),Color("2e4a3d"),Color("2c3e66"),Color("8a6d2b")][index%4]
+	var cover: MeshInstance3D=w.box(s,Vector3(0,2.75,0.5),Vector3(6.2,0.06,1.1),w.solid(awning))
+	cover.rotation.x=0.22
+	w.box(s,Vector3(0,3.3,0.12),Vector3(3.4,0.55,0.08),w.solid(Color("243e38")))
+	var label: Label3D=w.text3d(s,shop[0],Vector3(0,3.3,0.18),56,Color("ecd9a8"))
+	label.double_sided=false
+	w.box(s,Vector3(0,2.45,0.25),Vector3(0.3,0.3,0.3),w.lamp_glow())
+
+func han_stall(n: Node3D,pos: Vector3,turn: float,shop: Array,index: int) -> void:
+	# Open market stall in the courtyard: table, four poles and a cloth roof.
+	var s := Node3D.new()
+	n.add_child(s)
+	s.position=pos
+	s.rotation.y=turn
+	var goods: Array=han_goods(shop[1])
+	w.box(s,Vector3(0,0.45,0),Vector3(3.0,0.9,1.3),w.mats.wood,true)
+	for x in [-1.45,1.45]:
+		for z in [-0.7,0.7]: w.cylinder(s,Vector3(x,1.3,z),0.05,2.6,w.mats.wood)
+	var cloth: Color=[Color("b03a2e"),Color("d4ac0d"),Color("1f618d"),Color("239b56")][index%4]
+	w.box(s,Vector3(0,2.62,0),Vector3(3.3,0.06,1.8),w.solid(cloth))
+	for k in range(12):
+		var g: Color=goods[k%3]
+		var p := Vector3(-1.2+(k%6)*0.48,1.0,-0.3+(k/6)*0.6)
+		if shop[1] in ["copper","coffee","spice"]:
+			w.cylinder(s,p+Vector3(0,0.12,0),0.17,0.24,w.solid(g,0.4,0.5 if shop[1]=="copper" else 0.0))
+		else:
+			w.box(s,p+Vector3(0,0.09,0),Vector3(0.36,0.18,0.4),w.solid(g))
+	for face in [1,-1]:
+		var label: Label3D=w.text3d(s,shop[0],Vector3(0,2.3,0.92*face),48,Color("fff3d6"))
+		label.double_sided=false
+		if face<0: label.rotation.y=PI
+
+func han_upper_floor(n: Node3D) -> void:
+	# The upper gallery is walkable: a floor along both sides and the back, a low
+	# balustrade, and a stone stair from the courtyard on the west side.
+	for side in [-1,1]:
+		w.box(n,Vector3(side*25.65,4.45,0),Vector3(2.7,0.3,60),stone,true)
+		for i in range(8):
+			var z: float=(i-3.5)*7.5
+			if side==-1 and absf(z-11.25)<4.0: continue
+			w.box(n,Vector3(side*24.35,5.05,z),Vector3(0.18,0.9,6.4),pale,true)
+	w.box(n,Vector3(0,4.45,-28.35),Vector3(54,0.3,3.3),stone,true)
+	for i in range(6):
+		w.box(n,Vector3((i-2.5)*7.0,5.05,-26.75),Vector3(5.8,0.9,0.18),pale,true)
+	# Stair: an invisible ramp for walking under real stone steps.
+	var rise: float=4.44
+	var run: float=12.0
+	var ramp := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box_shape := BoxShape3D.new()
+	box_shape.size=Vector3(2.0,0.3,sqrt(rise*rise+run*run))
+	shape.shape=box_shape
+	ramp.add_child(shape)
+	n.add_child(ramp)
+	ramp.position=Vector3(-23.3,0.16+rise/2-0.15,14.5+run/2)
+	ramp.rotation.x=atan2(rise,run)
+	var steps := 18
+	for k in range(steps):
+		var t: float=(k+0.5)/steps
+		var h: float=0.16+rise*(k+1)/steps
+		w.box(n,Vector3(-23.3,h/2,14.5+run*(1.0-t)),Vector3(2.0,h,run/steps+0.02),stone)
+	w.box(n,Vector3(-23.45,4.45,12.8),Vector3(2.3,0.3,3.4),stone,true)
+	# Balustrade around the landing so nobody steps off its open sides.
+	w.box(n,Vector3(-23.3,5.05,11.15),Vector3(2.1,0.9,0.18),pale,true)
+	w.box(n,Vector3(-22.35,5.05,12.8),Vector3(0.18,0.9,3.4),pale,true)
+	for k in range(7):
+		var z: float=14.5+run*k/6.0
+		var y: float=0.16+rise*(1.0-k/6.0)
+		w.cylinder(n,Vector3(-22.35,y+0.5,z),0.05,1.0,w.mats.metal)
+	var rail: MeshInstance3D=w.box(n,Vector3(-22.35,0.16+rise/2+1.0,14.5+run/2),Vector3(0.08,0.08,sqrt(rise*rise+run*run)),w.mats.wood)
+	rail.rotation.x=atan2(rise,run)
+	w.text3d(n,"ÜST KAT ↑",Vector3(-22.2,2.4,27.2),60,Color("ecd9a8")).rotation.y=PI/2
 
 func synagogue() -> void:
 	var n := root("sinagog",Vector3(-210,0,0))
