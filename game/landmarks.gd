@@ -408,9 +408,13 @@ func caravan() -> void:
 	var n := root("rustem",Vector3(210,0,-5))
 	w.box(n,Vector3(0,0.08,0),Vector3(70,0.16,76),w.mats.paving)
 	for side in [-1,1]:
-		w.box(n,Vector3(side*31,5,0),Vector3(8,10,76),brick,true)
+		# Outer shell and solid corners; the rooms between them are real shops.
+		w.box(n,Vector3(side*34.6,5,0),Vector3(0.8,10,76),brick,true)
+		w.box(n,Vector3(side*31,5,34),Vector3(8,10,8),brick,true)
+		w.box(n,Vector3(side*31,5,-34),Vector3(8,10,8),brick,true)
 		w.box(n,Vector3(side*19,5,34),Vector3(30,10,8),brick,true)
-	w.box(n,Vector3(0,5,-34),Vector3(70,10,8),brick,true)
+	w.box(n,Vector3(0,5,-37.6),Vector3(54,10,0.8),brick,true)
+	w.box(n,Vector3(0,7.3,-33.6),Vector3(54,5.4,7.2),brick,true) # Above the back shops.
 	for level in [0,4.5]:
 		arcade(n,Vector3(-25,0,0),9,7.5,PI/2,level,level>0)
 		arcade(n,Vector3(25,0,0),9,7.5,-PI/2,level,level>0)
@@ -419,33 +423,12 @@ func caravan() -> void:
 		for side in [-1,1]:
 			w.box(n,Vector3(side*35.05,y,0),Vector3(0.1,0.22,76),pale)
 	arch(n,Vector3(0,4.5,38),3.9,3.5,0.7,1.5,pale)
-	# Rooms open off both galleries; the courtyard keeps a fountain, trees and tea tables.
-	for level in [0.0,4.5]:
-		for side in [-1,1]:
-			for i in range(9):
-				var z: float=(i-4)*7.5
-				w.box(n,Vector3(side*26.95,level+1.15,z),Vector3(0.12,2.3,1.2),w.mats.wood)
-				w.box(n,Vector3(side*26.95,level+1.8,z+2.2),Vector3(0.12,1.0,0.8),w.mats.glass)
-				w.box(n,Vector3(side*26.9,level+3.4,z),Vector3(0.2,0.25,0.25),w.lamp_glow())
-		for i in range(7):
-			var x: float=(i-3)*7.0
-			w.box(n,Vector3(x,level+1.15,-29.95),Vector3(1.2,2.3,0.12),w.mats.wood)
-			w.box(n,Vector3(x+2.2,level+1.8,-29.95),Vector3(0.8,1.0,0.12),w.mats.glass)
-	# Shops on both floors of the galleries, market stalls in the courtyard.
+	# Walk-in shops behind both galleries and the back gallery; stalls in the courtyard.
 	var shop_i := 0
 	for level in [0.16,4.6]:
 		for side in [-1,1]:
-			for i in range(9):
-				var z: float=(i-4)*7.5
-				if level>1.0 and side==-1 and absf(z-11.25)<4.0: continue
-				if level>1.0 and (i==0 or i==8): continue
-				han_shop(n,Vector3(side*26.85,level,z+0.3),-side*PI/2,HAN_SHOPS[shop_i%HAN_SHOPS.size()],shop_i)
-				shop_i+=1
-		if level<1.0:
-			for i in range(7):
-				if i==3: continue
-				han_shop(n,Vector3((i-3)*7.0+0.3,level,-29.85),0.0,HAN_SHOPS[shop_i%HAN_SHOPS.size()],shop_i)
-				shop_i+=1
+			shop_i=han_room_row(n,Vector3(side*27.0,level,0),PI/2 if side<0 else -PI/2,8,7.5,level,shop_i)
+	shop_i=han_room_row(n,Vector3(0,0.16,-30.0),0.0,7,54.0/7,0.16,shop_i)
 	for i in range(5):
 		var z: float=(i-2)*9.0-2.0
 		han_stall(n,Vector3(-17.5,0.16,z),PI/2,HAN_SHOPS[(i*3)%HAN_SHOPS.size()],i)
@@ -466,6 +449,8 @@ const HAN_SHOPS := [
 	["BADEM EZMESİ","sweet"],["SÜPÜRGECİ","broom"],["AYNACI","mirror"],["LOKUMCU","sweet"],
 	["AKTAR","spice"],["KUMAŞÇI","cloth"],["TESPİHÇİ","beads"],["KİTAPÇI","book"],
 	["HEDİYELİK","copper"],["KAHVECİ","coffee"],["SEMERCİ","cloth"],["TÜRK KAHVESİ","coffee"],
+	["ÇİNİCİ","tile"],["DERİCİ","leather"],["SAATÇİ","mirror"],["ŞEKERCİ","sweet"],
+	["OYUNCAKÇI","toy"],["KUYUMCU","gold"],["TATLICI","sweet"],["ATTAR","spice"],
 ]
 
 func han_goods(kind: String) -> Array:
@@ -480,44 +465,11 @@ func han_goods(kind: String) -> Array:
 		"cloth": return [Color("6c3483"),Color("1f618d"),Color("d35400")]
 		"beads": return [Color("5d4037"),Color("1e8449"),Color("b03a2e")]
 		"book": return [Color("7b241c"),Color("1a5276"),Color("7d6608")]
+		"tile": return [Color("1f5f99"),Color("f2f3f4"),Color("2e8b84")]
+		"leather": return [Color("6e3b1f"),Color("3e2414"),Color("a0522d")]
+		"toy": return [Color("e74c3c"),Color("3498db"),Color("f1c40f")]
+		"gold": return [Color("d4af37"),Color("f5d76e"),Color("b8860b")]
 		_: return [Color("4e342e"),Color("8d6e63"),Color("d7ccc8")]
-
-func han_shop(n: Node3D,pos: Vector3,turn: float,shop: Array,index: int) -> void:
-	# A shop opening onto the gallery: counter, wall shelves full of goods, an awning
-	# and a hanging name board. Built facing +z, then turned to face the courtyard.
-	var s := Node3D.new()
-	n.add_child(s)
-	s.position=pos
-	s.rotation.y=turn
-	var goods: Array=han_goods(shop[1])
-	w.box(s,Vector3(1.9,0.5,0.45),Vector3(2.2,1.0,0.7),w.mats.wood,true)
-	w.box(s,Vector3(1.9,1.03,0.45),Vector3(2.3,0.06,0.8),w.solid(Color("5b3a22")))
-	for k in range(6):
-		var g: Color=goods[(k+index)%3]
-		if shop[1] in ["copper","mirror","coffee"]:
-			w.cylinder(s,Vector3(1.05+k*0.34,1.2,0.45),0.13,0.28,w.solid(g,0.35,0.6 if shop[1]=="copper" else 0.0))
-		else:
-			w.box(s,Vector3(1.05+k*0.34,1.15,0.45),Vector3(0.28,0.18,0.3),w.solid(g))
-	for row in range(3):
-		w.box(s,Vector3(-1.9,0.7+row*0.6,0.12),Vector3(1.8,0.05,0.3),w.mats.wood)
-		for k in range(5):
-			var g: Color=goods[(k+row+index)%3]
-			if shop[1]=="carpet":
-				w.box(s,Vector3(-2.6+k*0.36,0.86+row*0.6,0.15),Vector3(0.3,0.26,0.26),w.solid(g))
-			elif shop[1]=="broom":
-				w.box(s,Vector3(-2.6+k*0.36,1.05+row*0.6,0.15),Vector3(0.08,0.65,0.08),w.solid(g))
-			else:
-				w.box(s,Vector3(-2.6+k*0.36,0.83+row*0.6,0.15),Vector3(0.22,0.2,0.2),w.solid(g))
-	if shop[1]=="carpet":
-		for k in range(2):
-			w.box(s,Vector3(-1.9+k*3.8,1.6,0.05),Vector3(1.3,2.0,0.04),w.solid(goods[k]))
-	var awning: Color=[Color("7b2d26"),Color("2e4a3d"),Color("2c3e66"),Color("8a6d2b")][index%4]
-	var cover: MeshInstance3D=w.box(s,Vector3(0,2.75,0.5),Vector3(6.2,0.06,1.1),w.solid(awning))
-	cover.rotation.x=0.22
-	w.box(s,Vector3(0,3.3,0.12),Vector3(3.4,0.55,0.08),w.solid(Color("243e38")))
-	var label: Label3D=w.text3d(s,shop[0],Vector3(0,3.3,0.18),56,Color("ecd9a8"))
-	label.double_sided=false
-	w.box(s,Vector3(0,2.45,0.25),Vector3(0.3,0.3,0.3),w.lamp_glow())
 
 func han_stall(n: Node3D,pos: Vector3,turn: float,shop: Array,index: int) -> void:
 	# Open market stall in the courtyard: table, four poles and a cloth roof.
@@ -542,6 +494,95 @@ func han_stall(n: Node3D,pos: Vector3,turn: float,shop: Array,index: int) -> voi
 		var label: Label3D=w.text3d(s,shop[0],Vector3(0,2.3,0.92*face),48,Color("fff3d6"))
 		label.double_sided=false
 		if face<0: label.rotation.y=PI
+
+var han_rooms: Array=[]
+
+func han_room_row(n: Node3D,face: Vector3,turn: float,count: int,width: float,level: float,shop_i: int) -> int:
+	# A row of shop rooms behind a gallery. Local frame: gallery face at z=0, rooms
+	# reach back to z=-7.2 along x, a doorway in each front wall, partitions between.
+	var row := Node3D.new()
+	n.add_child(row)
+	row.position=face
+	row.rotation.y=turn
+	var h: float=4.14 if level<1.0 else 4.9
+	var span: float=count*width
+	w.box(row,Vector3(0,h+0.15,-3.6),Vector3(span,0.3,7.2),stone,true)
+	for i in range(count+1):
+		w.box(row,Vector3(-span/2+i*width,h/2,-3.6),Vector3(0.3,h,7.2),brick,true)
+	for i in range(count):
+		var cx: float=-span/2+(i+0.5)*width
+		han_room(row,cx,width,h,HAN_SHOPS[shop_i%HAN_SHOPS.size()],shop_i)
+		han_rooms.append({"frame":row,"x":cx,"level":level})
+		shop_i+=1
+	return shop_i
+
+func han_room(row: Node3D,cx: float,width: float,h: float,shop: Array,index: int) -> void:
+	var door: float=2.2
+	var door_h: float=2.9
+	var side_w: float=(width-door)/2
+	# Front wall with an arched doorway, a display window and wooden shutters.
+	for sgn in [-1,1]:
+		w.box(row,Vector3(cx+sgn*(door/2+side_w/2),h/2,-0.2),Vector3(side_w,h,0.4),brick,true)
+	w.box(row,Vector3(cx,(door_h+h)/2,-0.2),Vector3(door,h-door_h,0.4),brick,true)
+	arch(row,Vector3(cx,door_h-0.35,0.02),door/2,0.6,0.22,0.46,pale)
+	for sgn in [-1,1]:
+		w.box(row,Vector3(cx+sgn*(door/2+0.1),door_h/2,0.02),Vector3(0.2,door_h,0.46),pale)
+	w.box(row,Vector3(cx+door/2+side_w/2,1.55,0.01),Vector3(side_w*0.7,1.3,0.06),w.mats.glass)
+	w.box(row,Vector3(cx+door/2+side_w/2,0.85,0.12),Vector3(side_w*0.8,0.1,0.3),pale)
+	w.box(row,Vector3(cx-door/2-side_w/2,1.5,0.06),Vector3(side_w*0.7,1.4,0.1),w.mats.wood)
+	w.box(row,Vector3(cx,door_h+0.55,0.05),Vector3(3.0,0.55,0.08),w.solid(Color("243e38")))
+	var label: Label3D=w.text3d(row,shop[0],Vector3(cx,door_h+0.55,0.11),54,Color("ecd9a8"))
+	label.double_sided=false
+	w.box(row,Vector3(cx+1.8,door_h+0.3,0.2),Vector3(0.25,0.35,0.25),w.lamp_glow())
+	# Inside: wooden floor, plastered walls, shelves of goods, a counter and warm light.
+	var goods: Array=han_goods(shop[1])
+	var inside_wall: Material=w.solid(Color("d8c9a8"))
+	w.box(row,Vector3(cx,0.03,-3.6),Vector3(width-0.3,0.06,7.0),w.mats.wood)
+	w.box(row,Vector3(cx,h/2,-7.05),Vector3(width-0.3,h,0.1),inside_wall)
+	for sgn in [-1,1]:
+		w.box(row,Vector3(cx+sgn*(width/2-0.2),h/2,-3.6),Vector3(0.1,h,7.0),inside_wall)
+		w.box(row,Vector3(cx+sgn*(door/2+side_w/2),h/2,-0.45),Vector3(side_w,h,0.1),inside_wall)
+	w.box(row,Vector3(cx,h-0.05,-3.6),Vector3(width-0.3,0.1,7.0),inside_wall)
+	for r in range(4):
+		var y: float=0.45+r*0.62
+		w.box(row,Vector3(cx,y,-6.75),Vector3(width-0.8,0.05,0.5),w.mats.wood)
+		for k in range(int((width-1.0)/0.42)):
+			han_item(row,Vector3(cx-width/2+0.7+k*0.42,y+0.03,-6.75),shop[1],goods[(k+r+index)%3])
+		for sgn in [-1,1]:
+			w.box(row,Vector3(cx+sgn*(width/2-0.5),y,-4.2),Vector3(0.5,0.05,4.6),w.mats.wood)
+			for k in range(10):
+				han_item(row,Vector3(cx+sgn*(width/2-0.5),y+0.03,-6.2+k*0.44),shop[1],goods[(k+r)%3])
+	w.box(row,Vector3(cx-0.9,0.5,-3.9),Vector3(2.4,1.0,0.8),w.mats.wood,true)
+	w.box(row,Vector3(cx-0.9,1.02,-3.9),Vector3(2.5,0.05,0.9),w.solid(Color("5b3a22")))
+	for k in range(4):
+		han_item(row,Vector3(cx-1.8+k*0.6,1.05,-3.9),shop[1],goods[k%3])
+	if shop[1]=="carpet":
+		w.box(row,Vector3(cx+0.9,0.08,-2.6),Vector3(1.8,0.03,2.6),w.solid(goods[index%3]))
+		w.box(row,Vector3(cx,2.4,-6.98),Vector3(2.4,1.8,0.04),w.solid(goods[(index+1)%3]))
+	w.cylinder(row,Vector3(cx,h-0.45,-3.6),0.03,0.7,w.mats.metal)
+	w.box(row,Vector3(cx,h-0.9,-3.6),Vector3(0.35,0.35,0.35),w.lamp_glow())
+	var light := OmniLight3D.new()
+	light.light_color=Color("ffd39a")
+	light.light_energy=1.6
+	light.omni_range=6.5
+	light.shadow_enabled=false
+	row.add_child(light)
+	light.position=Vector3(cx,h-1.2,-3.6)
+
+func han_item(row: Node3D,p: Vector3,kind: String,g: Color) -> void:
+	match kind:
+		"copper","coffee","gold":
+			w.cylinder(row,p+Vector3(0,0.13,0),0.13,0.26,w.solid(g,0.35,0.0 if kind=="coffee" else 0.6),0.08)
+		"broom":
+			w.box(row,p+Vector3(0,0.3,0),Vector3(0.07,0.6,0.07),w.solid(g))
+		"mirror":
+			w.box(row,p+Vector3(0,0.2,0),Vector3(0.3,0.4,0.04),w.solid(g,0.2,0.4))
+		"carpet","cloth","leather":
+			w.box(row,p+Vector3(0,0.1,0),Vector3(0.36,0.2,0.32),w.solid(g))
+		"tile":
+			w.box(row,p+Vector3(0,0.15,0),Vector3(0.3,0.3,0.04),w.solid(g,0.3))
+		_:
+			w.box(row,p+Vector3(0,0.09,0),Vector3(0.28,0.18,0.24),w.solid(g))
 
 func han_upper_floor(n: Node3D) -> void:
 	# The upper gallery is walkable: a floor along both sides and the back, a low

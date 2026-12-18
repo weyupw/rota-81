@@ -82,7 +82,7 @@ Ses dosyaları lisans belirsizliği nedeniyle depoda yoktur; onlar olmadan rehbe
 
 ### 18 Aralık: Rüstem Paşa Kervansarayı'nda çarşı ve üst kat
 
-Hanın iki katlı galerisinde 30'dan fazla dükkân var: bakırcı, halıcı, baharatçı, meyve sabunu, badem ezmesi, süpürgeci, aynacı, lokumcu, kahveci ve diğerleri. Her birinde tezgâh, raflarda mal, tente, ışık ve isim tabelası bulunur; avluda on renkli tezgâh daha durur. Avlunun batı yanındaki taş merdivenle üst kata çıkılır; üst galeride korkuluklu bir yürüme yolu ve dükkânlar var. Yamaçtaki evler artık en yüksek zemine oturur, alçak tarafı taş temel doldurur.
+Hanın iki katında 39 gerçek dükkân odası var; her birine kemerli kapıdan girilir, içinde raflar dolusu mal, tezgâh ve sıcak ışık bulunur: bakırcı, halıcı, baharatçı, meyve sabunu, badem ezmesi, süpürgeci, aynacı, lokumcu, kahveci ve diğerleri. Kapının üstünde isim tabelası ve fener, yanında vitrin var; avluda on renkli tezgâh daha durur. Avlunun batı yanındaki taş merdivenle üst kata çıkılır; üst galeride korkuluklu bir yürüme yolu ve dükkânlar var. Yamaçtaki evler artık en yüksek zemine oturur, alçak tarafı taş temel doldurur.
 
 ## 18 Aralık: Blender'da Edirne evleri
 

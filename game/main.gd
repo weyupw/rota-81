@@ -1343,6 +1343,18 @@ func test_interiors() -> void:
 		await get_tree().physics_frame
 	var upper: Vector3=han.to_local(player.position)
 	check(upper.y>4.2 and upper.x<-24.6,"Upper gallery floor holds a visitor")
+	# Walk from the gallery through a shop door to the back shelves, on both floors.
+	for room in [world.landmarks.han_rooms[1],world.landmarks.han_rooms[17]]:
+		var frame: Node3D=room.frame
+		var into: Vector3=Basis(Vector3.UP,frame.global_rotation.y)*Vector3(0,0,-2.5)
+		player.position=frame.to_global(Vector3(room.x,0.4,1.0))
+		player.velocity=Vector3.ZERO
+		for step in range(120):
+			player.velocity=into+Vector3(0,-1,0)
+			player.move_and_slide()
+			await get_tree().physics_frame
+		var inside: Vector3=frame.to_local(player.position)
+		check(inside.z<-2.0 and inside.y>-0.3,"Walk into a caravanserai shop: level "+str(room.level))
 	for room in world.landmarks.interiors:
 		var node: Node3D=room.root
 		player.position=node.to_global(Vector3(0,0.3,room.depth/2+3))
@@ -1397,7 +1409,8 @@ func capture_scene() -> void:
 		["alipasa-inside","alipasa",Vector3(0,1.8,40),Vector3(0,2.6,-10)],
 		["rustem-court","rustem",Vector3(-14,7,26),Vector3(6,1,-12)],
 		["rustem-ust","rustem",Vector3(-25.6,6.3,-12),Vector3(-25,5.2,20)],
-		["rustem-dukkan","rustem",Vector3(18,1.7,10),Vector3(26,1.3,-6)],
+		["rustem-dukkan","rustem",Vector3(-21.5,1.8,-16),Vector3(-27.5,2.2,4)],
+		["rustem-dukkan-ici","rustem",Vector3(-27.9,1.86,2.95),Vector3(-33.5,1.36,4.25)],
 		["karaagac-hall","karaagac",Vector3(-2,1.8,9),Vector3(-4,2.5,-6)],
 		["karaagac-train","karaagac",Vector3(-32,3.2,-12.5),Vector3(4,1.6,-18)],
 		["selimiye-interior","selimiye",Vector3(0,1.7,14),Vector3(0,7,-11)],
@@ -1436,7 +1449,7 @@ func capture_scene() -> void:
 	for view in views:
 		if "--capture-garage" in OS.get_cmdline_user_args(): break
 		if "--capture-interiors" in OS.get_cmdline_user_args() and not ("interior" in view[0] or view[0]=="street-v3"): continue
-		if "--capture-fast" in OS.get_cmdline_user_args() and view[0] not in ["rustem-court","rustem-ust","rustem-dukkan","street-v3","yamac-evi","mahalle-evleri","mahalle-evleri-2","edirne-hill","selimiye-v2","fountain","eskicami-v2","karaagac-train"]: continue
+		if "--capture-fast" in OS.get_cmdline_user_args() and view[0] not in ["rustem-court","rustem-ust","rustem-dukkan","rustem-dukkan-ici","street-v3","yamac-evi","mahalle-evleri","mahalle-evleri-2","edirne-hill","selimiye-v2","fountain","eskicami-v2","karaagac-train"]: continue
 		camera.position=view[2]
 		var target: Vector3=view[3]
 		if view[1]!="":
