@@ -292,14 +292,18 @@ func height_at(x: float,z: float) -> float:
 	return lerpf(lerpf(heights[k],heights[k+1],gx-i),lerpf(heights[k+grid_n],heights[k+grid_n+1],gx-i),gz-j)
 
 func build_city() -> void:
-	# Houses and trees follow the real streets; each house sits on its lowest corner.
+	# Houses and trees follow the real streets. Each house sits on the highest ground
+	# under it, so no wall sinks into a slope; a stone foundation fills the gap below.
 	for h in layout.houses:
 		var p := Vector2(h[0],h[1])
 		var low := INF
-		for c in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]:
+		var high := -INF
+		for c in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1),Vector2(0,-1),Vector2(0,1),Vector2(-1,0),Vector2(1,0),Vector2.ZERO]:
 			var q: Vector2=p+Vector2(c.x*h[3]/2,c.y*h[4]/2).rotated(-h[2])
-			low=minf(low,height_at(q.x,q.y))
-		building(Vector3(p.x,low,p.y),h[3],h[4],int(h[5]),int(absf(p.x+p.y))%7,h[2])
+			var y := height_at(q.x,q.y)
+			low=minf(low,y)
+			high=maxf(high,y)
+		building(Vector3(p.x,high,p.y),h[3],h[4],int(h[5]),int(absf(p.x+p.y))%7,h[2],"",high-low)
 		if get_child_count()>400: merge_static_geometry()
 	for t in layout.trees: tree(Vector3(t[0],height_at(t[0],t[1]),t[1]),int(absf(t[0]*3+t[1])))
 	for park in layout.get("parks",[]): build_park(Vector2(park[0],park[1]),park[2])
@@ -713,7 +717,7 @@ func streetlight(pos: Vector3, side: int) -> void:
 	box(self,pos+Vector3(-side*1.28,5.96,0),Vector3(0.7,0.14,0.32),mats.metal)
 	cylinder(self,pos+Vector3(0,0.1,0),0.16,0.2,mats.metal)
 
-func building(pos: Vector3, width: float, depth: float, floors: int, variant: int, angle: float, shop_name: String = "") -> void:
+func building(pos: Vector3, width: float, depth: float, floors: int, variant: int, angle: float, shop_name: String = "", drop: float = 0.0) -> void:
 	var root := Node3D.new()
 	add_child(root)
 	root.position = pos
@@ -724,10 +728,10 @@ func building(pos: Vector3, width: float, depth: float, floors: int, variant: in
 	var plaster := plaster_surface(colors[(variant*3+floors)%colors.size()])
 	var apartment: bool=floors>=4 and shop_name.is_empty()
 	if floors<=3 and shop_name.is_empty():
-		edirne_house(root,width,depth,floors,variant,plaster)
+		edirne_house(root,width,depth,floors,variant,plaster,drop)
 		return
 	box(root,Vector3(0,height/2,0),Vector3(width,height,depth),plaster,true)
-	box(root,Vector3(0,-2.0,0),Vector3(width,4.0,depth),mats.brick) # Plinth for sloping streets.
+	box(root,Vector3(0,-(drop+0.6)/2,0),Vector3(width,drop+0.6,depth),mats.brick) # Plinth for sloping streets.
 	box(root,Vector3(0,0.45,depth/2+0.03),Vector3(width,0.9,0.14),mats.brick)
 	for f in range(floors+1):
 		box(root,Vector3(0,f*3.15+0.10,depth/2+0.08),Vector3(width+0.1,0.15,0.25),mats.white)
@@ -812,7 +816,7 @@ const HOUSE_MODELS := {
 	3: [["house_cumba3",16.0,12.0],["house_konak3",12.0,12.0]],
 }
 
-func edirne_house(root: Node3D, width: float, depth: float, floors: int, variant: int, plaster: Material) -> void:
+func edirne_house(root: Node3D, width: float, depth: float, floors: int, variant: int, plaster: Material, drop: float = 0.0) -> void:
 	# A Blender-made Edirne house (tools/make_models.py): cumba, çıkma or stone-based konak.
 	# The model closest in width is stretched to the lot; walls take the house's own colour.
 	var options: Array=HOUSE_MODELS[floors]
@@ -831,6 +835,9 @@ func edirne_house(root: Node3D, width: float, depth: float, floors: int, variant
 			"Wood": swap=mats.wood
 			"Brick": swap=mats.brick
 		if swap!=null: mi.set_surface_override_material(i,swap)
+	if drop>0.6:
+		# Cut-stone foundation down to the low side of a sloping lot.
+		box(root,Vector3(0,-(drop+0.4)/2,0),Vector3(width+0.14,drop+0.4,depth+0.14),stone_trim())
 	# One box for collision, the house's walls.
 	var height: float=0.55+floors*3.1
 	var body := StaticBody3D.new()

@@ -1398,6 +1398,7 @@ func capture_scene() -> void:
 		["street-v2","",Vector3(-5.8,2.0,42),Vector3(0,2,-20)],
 		["selimiye-v2","selimiye",Vector3(-60,40,94),Vector3(0,17,9)],
 		["mahalle-evleri","",Vector3(-1.5,world.height_at(-1.5,-141.2)+2.2,-141.2),Vector3(-18.7,world.height_at(-18.7,-130.7)+4.0,-130.7)],
+		["yamac-evi","",Vector3(-61.1,world.height_at(-61.1,-339.6)+2.5,-339.6),Vector3(-83.1,world.height_at(-83.1,-339.6)+2.0,-339.6)],
 		["mahalle-evleri-2","",Vector3(-188.6,world.height_at(-188.6,-38.2)+2.2,-38.2),Vector3(-207.8,world.height_at(-207.8,-32.2)+5.0,-32.2)],
 		["eskicami-v2","eskicami",Vector3(-53,28,52),Vector3(0,10,0)],
 		["ucserefeli-v2","ucserefeli",Vector3(-58,38,77),Vector3(0,15,11)],
@@ -1416,7 +1417,7 @@ func capture_scene() -> void:
 	for view in views:
 		if "--capture-garage" in OS.get_cmdline_user_args(): break
 		if "--capture-interiors" in OS.get_cmdline_user_args() and not ("interior" in view[0] or view[0]=="street-v3"): continue
-		if "--capture-fast" in OS.get_cmdline_user_args() and view[0] not in ["street-v3","mahalle-evleri","mahalle-evleri-2","edirne-hill","selimiye-v2","fountain","eskicami-v2","karaagac-train"]: continue
+		if "--capture-fast" in OS.get_cmdline_user_args() and view[0] not in ["street-v3","yamac-evi","mahalle-evleri","mahalle-evleri-2","edirne-hill","selimiye-v2","fountain","eskicami-v2","karaagac-train"]: continue
 		camera.position=view[2]
 		var target: Vector3=view[3]
 		if view[1]!="":
