@@ -1344,7 +1344,12 @@ func test_interiors() -> void:
 	var upper: Vector3=han.to_local(player.position)
 	check(upper.y>4.2 and upper.x<-24.6,"Upper gallery floor holds a visitor")
 	# Walk from the gallery through a shop door to the back shelves, on both floors.
-	for room in [world.landmarks.han_rooms[1],world.landmarks.han_rooms[17]]:
+	var upper_room: Dictionary={}
+	for r in world.landmarks.han_rooms:
+		if r.level>1.0:
+			upper_room=r
+			break
+	for room in [world.landmarks.han_rooms[1],upper_room]:
 		var frame: Node3D=room.frame
 		var into: Vector3=Basis(Vector3.UP,frame.global_rotation.y)*Vector3(0,0,-2.5)
 		player.position=frame.to_global(Vector3(room.x,0.4,1.0))
@@ -1412,6 +1417,9 @@ func capture_scene() -> void:
 		["rustem-dukkan","rustem",Vector3(-21.5,1.8,-16),Vector3(-27.5,2.2,4)],
 		["rustem-ust-bak","rustem",Vector3(-21,7.5,18),Vector3(-27,10.5,-6)],
 		["rustem-tepe","rustem",Vector3(-60,28,40),Vector3(0,6,-5)],
+		["rustem-on","rustem",Vector3(14,5,66),Vector3(0,5.5,38)],
+		["rustem-cesme","rustem",Vector3(2.6,1.7,30.6),Vector3(-4,2.2,35)],
+		["rustem-giris-duvari","rustem",Vector3(6,6,-8),Vector3(0,3,30)],
 		["rustem-dukkan-ici","rustem",Vector3(-27.9,1.86,2.95),Vector3(-33.5,1.36,4.25)],
 		["karaagac-hall","karaagac",Vector3(-2,1.8,9),Vector3(-4,2.5,-6)],
 		["karaagac-train","karaagac",Vector3(-32,3.2,-12.5),Vector3(4,1.6,-18)],
@@ -1451,7 +1459,7 @@ func capture_scene() -> void:
 	for view in views:
 		if "--capture-garage" in OS.get_cmdline_user_args(): break
 		if "--capture-interiors" in OS.get_cmdline_user_args() and not ("interior" in view[0] or view[0]=="street-v3"): continue
-		if "--capture-fast" in OS.get_cmdline_user_args() and view[0] not in ["rustem-ust-bak","rustem-tepe","rustem-court","rustem-ust","rustem-dukkan","rustem-dukkan-ici","street-v3","yamac-evi","mahalle-evleri","mahalle-evleri-2","edirne-hill","selimiye-v2","fountain","eskicami-v2","karaagac-train"]: continue
+		if "--capture-fast" in OS.get_cmdline_user_args() and view[0] not in ["rustem-on","rustem-cesme","rustem-giris-duvari","rustem-ust-bak","rustem-tepe","rustem-court","rustem-ust","rustem-dukkan","rustem-dukkan-ici","street-v3","yamac-evi","mahalle-evleri","mahalle-evleri-2","edirne-hill","selimiye-v2","fountain","eskicami-v2","karaagac-train"]: continue
 		camera.position=view[2]
 		var target: Vector3=view[3]
 		if view[1]!="":

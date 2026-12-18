@@ -414,9 +414,12 @@ func caravan() -> void:
 		w.box(n,Vector3(side*34.6,5,0),Vector3(0.8,10,76),brick,true)
 		w.box(n,Vector3(side*31,5,34),Vector3(8,10,8),brick,true)
 		w.box(n,Vector3(side*31,5,-34),Vector3(8,10,8),brick,true)
-		w.box(n,Vector3(side*19,5,34),Vector3(30,10,8),brick,true)
+		# Entrance wing: shell, the gate passage walls, shops behind.
+		w.box(n,Vector3(side*15.5,5,37.6),Vector3(23,10,0.8),brick,true)
+		w.box(n,Vector3(side*4.15,5,34),Vector3(0.3,10,8),brick,true)
 	w.box(n,Vector3(0,5,-37.6),Vector3(54,10,0.8),brick,true)
-	w.box(n,Vector3(0,7.3,-33.6),Vector3(54,5.4,7.2),brick,true) # Above the back shops.
+	w.box(n,Vector3(0,9.3,34),Vector3(8.0,1.4,8.0),brick,true) # Roof over the gate passage.
+	w.box(n,Vector3(0,8.45,34),Vector3(8.0,0.3,8.0),pale)
 	# Two storeys of arcades: the lower one stops under the upper floor, the upper one
 	# under a closed gallery roof. Domes crown the shop rooms, one per room.
 	for level in [0.0,4.6]:
@@ -424,6 +427,7 @@ func caravan() -> void:
 		arcade(n,Vector3(-25,0,0),9,7.5,PI/2,level,false,false,tall)
 		arcade(n,Vector3(25,0,0),9,7.5,-PI/2,level,false,false,tall)
 		arcade(n,Vector3(0,0,-27),7,7,PI,level,false,false,tall)
+		arcade(n,Vector3(0,0,27),7,7,0.0,level,false,false,tall)
 	for side in [-1,1]:
 		w.box(n,Vector3(side*25.85,9.65,0),Vector3(2.7,0.3,60.4),stone)
 		w.box(n,Vector3(side*25.0,9.25,0),Vector3(0.5,0.5,60.4),pale)
@@ -434,17 +438,23 @@ func caravan() -> void:
 	w.box(n,Vector3(0,9.25,-27.0),Vector3(51.4,0.5,0.5),pale)
 	w.box(n,Vector3(0,9.85,-26.85),Vector3(51.4,0.3,0.2),pale)
 	for i in range(7):
-		dome(n,Vector3((i-3)*54.0/7,10.0,-33.6),3.1,2.4)
-	for y in [1,3,5,7,9]:
-		for side in [-1,1]:
-			w.box(n,Vector3(side*35.05,y,0),Vector3(0.1,0.22,76),pale)
-	arch(n,Vector3(0,4.5,38),3.9,3.5,0.7,1.5,pale)
+		dome(n,Vector3((i-3)*54.0/7,9.8,-33.6),3.1,2.4)
+	w.box(n,Vector3(0,9.65,28.4),Vector3(51.4,0.3,3.2),stone)
+	w.box(n,Vector3(0,9.25,27.0),Vector3(51.4,0.5,0.5),pale)
+	w.box(n,Vector3(0,9.85,26.85),Vector3(51.4,0.3,0.2),pale)
+	for side in [-1,1]:
+		for x in [8.0,15.5,23.0]:
+			dome(n,Vector3(side*x,9.8,33.6),3.1,2.4)
+	han_exterior(n)
+	han_fountain(n,Vector3(-4.0,0.16,34.0),PI/2)
 	# Walk-in shops behind both galleries and the back gallery; stalls in the courtyard.
 	var shop_i := 0
 	for level in [0.16,4.6]:
 		for side in [-1,1]:
 			shop_i=han_room_row(n,Vector3(side*27.0,level,0),PI/2 if side<0 else -PI/2,8,7.5,level,shop_i)
-	shop_i=han_room_row(n,Vector3(0,0.16,-30.0),0.0,7,54.0/7,0.16,shop_i)
+		shop_i=han_room_row(n,Vector3(0,level,-30.0),0.0,7,54.0/7,level,shop_i)
+		for side in [-1,1]:
+			shop_i=han_room_row(n,Vector3(side*15.5,level,30.0),PI,3,7.5,level,shop_i)
 	for i in range(5):
 		var z: float=(i-2)*9.0-2.0
 		han_stall(n,Vector3(-17.5,0.16,z),PI/2,HAN_SHOPS[(i*3)%HAN_SHOPS.size()],i)
@@ -610,6 +620,9 @@ func han_upper_floor(n: Node3D) -> void:
 			if side==-1 and absf(z-11.25)<4.0: continue
 			w.box(n,Vector3(side*24.35,5.05,z),Vector3(0.18,0.9,6.4),pale,true)
 	w.box(n,Vector3(0,4.45,-28.35),Vector3(54,0.3,3.3),stone,true)
+	w.box(n,Vector3(0,4.45,28.35),Vector3(54,0.3,3.3),stone,true)
+	for i in range(6):
+		w.box(n,Vector3((i-2.5)*7.0,5.05,26.75),Vector3(5.8,0.9,0.18),pale,true)
 	for i in range(6):
 		w.box(n,Vector3((i-2.5)*7.0,5.05,-26.75),Vector3(5.8,0.9,0.18),pale,true)
 	# Stair: an invisible ramp for walking under real stone steps.
@@ -640,6 +653,106 @@ func han_upper_floor(n: Node3D) -> void:
 	var rail: MeshInstance3D=w.box(n,Vector3(-22.35,0.16+rise/2+1.0,14.5+run/2),Vector3(0.08,0.08,sqrt(rise*rise+run*run)),w.mats.wood)
 	rail.rotation.x=atan2(rise,run)
 	w.text3d(n,"ÜST KAT ↑",Vector3(-22.2,2.4,27.2),60,Color("ecd9a8")).rotation.y=PI/2
+
+func han_exterior(n: Node3D) -> void:
+	# Alternating cut-stone and brick courses, two rows of windows, a cornice,
+	# chimneys on the roof and a monumental stone portal at the gate.
+	han_facade(n,Vector3(-35,0,0),-PI/2,76.0,[-26.25,-18.75,-11.25,-3.75,3.75,11.25,18.75,26.25],0.0)
+	han_facade(n,Vector3(35,0,0),PI/2,76.0,[-26.25,-18.75,-11.25,-3.75,3.75,11.25,18.75,26.25],0.0)
+	var back: Array=[]
+	for i in range(7): back.append((i-3)*54.0/7)
+	han_facade(n,Vector3(0,0,-38),PI,70.0,back,0.0)
+	han_facade(n,Vector3(0,0,38),0.0,70.0,[-23.0,-15.5,-8.0,8.0,15.5,23.0],6.6)
+	for side in [-1,1]:
+		for i in range(8):
+			han_chimney(n,Vector3(side*33.2,9.8,(i-3.5)*7.5+2.6))
+	for i in range(7):
+		han_chimney(n,Vector3((i-3)*54.0/7+2.6,9.8,-36.2))
+	# Corner blocks: stone roof and a larger dome each.
+	for sx in [-1,1]:
+		for sz in [-1,1]:
+			w.box(n,Vector3(sx*31,10.1,sz*34),Vector3(8.0,0.2,8.0),stone)
+			dome(n,Vector3(sx*31,10.2,sz*34),3.5,2.8)
+	# Portal: tall cut-stone frame, pointed arch, stalactite band and inscription.
+	var cream: Material=w.solid(Color("e3d7bf"),0.7)
+	for sgn in [-1,1]:
+		w.box(n,Vector3(sgn*5.6,5.6,38.35),Vector3(1.6,11.2,0.7),stone,true)
+	w.box(n,Vector3(0,10.4,38.35),Vector3(12.8,1.6,0.7),stone)
+	w.box(n,Vector3(0,7.8,38.1),Vector3(8.0,3.4,0.25),cream)
+	arch(n,Vector3(0,4.6,38.45),3.6,3.2,0.6,0.5,pale)
+	for k in range(9):
+		w.box(n,Vector3(-3.6+k*0.9,9.3,38.45),Vector3(0.7,0.45,0.25),pale)
+		w.box(n,Vector3(-3.15+k*0.9,8.95,38.38),Vector3(0.5,0.3,0.2),pale)
+	w.box(n,Vector3(0,9.95,38.52),Vector3(6.4,0.7,0.1),w.solid(Color("1f3b33")))
+	var title: Label3D=w.text3d(n,"RÜSTEM PAŞA KERVANSARAYI",Vector3(0,9.95,38.6),70,Color("e9d9a6"))
+	title.double_sided=false
+	w.box(n,Vector3(0,0.12,40.0),Vector3(9.0,0.24,3.2),stone,true)
+	for sgn in [-1,1]:
+		w.box(n,Vector3(sgn*4.1,0.5,38.9),Vector3(0.8,0.7,1.0),stone,true)
+
+func han_facade(n: Node3D,origin: Vector3,turn: float,length: float,windows: Array,gap: float) -> void:
+	var f := Node3D.new()
+	n.add_child(f)
+	f.position=origin
+	f.rotation.y=turn
+	var pieces: Array=[[-length/2,length/2]] if gap<=0.0 else [[-length/2,-gap],[gap,length/2]]
+	for p in pieces:
+		var c: float=(p[0]+p[1])/2
+		var l: float=p[1]-p[0]
+		w.box(f,Vector3(c,0.6,0.12),Vector3(l,1.2,0.25),stone)
+		for y in [2.5,6.7]:
+			w.box(f,Vector3(c,y,0.06),Vector3(l,0.42,0.12),stone)
+		w.box(f,Vector3(c,4.6,0.14),Vector3(l,0.55,0.28),stone)
+		w.box(f,Vector3(c,9.6,0.12),Vector3(l,0.45,0.25),stone)
+		w.box(f,Vector3(c,10.05,0.28),Vector3(l+0.4,0.4,0.55),pale)
+	var glass: Material=w.mats.glass
+	for x in windows:
+		# Ground floor: small barred window in a stone frame.
+		w.box(f,Vector3(x,2.0,0.05),Vector3(1.5,1.7,0.12),stone)
+		w.box(f,Vector3(x,2.0,0.12),Vector3(1.0,1.2,0.04),glass)
+		for k in range(4):
+			w.box(f,Vector3(x-0.375+k*0.25,2.0,0.17),Vector3(0.04,1.2,0.04),w.mats.metal)
+		# Upper floor: tall window under a pointed brick-and-stone relieving arch.
+		w.box(f,Vector3(x,7.0,0.12),Vector3(1.1,1.7,0.04),glass)
+		w.box(f,Vector3(x,6.1,0.15),Vector3(1.5,0.14,0.3),pale)
+		for sgn in [-1,1]:
+			w.box(f,Vector3(x+sgn*0.65,7.0,0.08),Vector3(0.2,1.8,0.16),stone)
+		arch(f,Vector3(x,7.85,0.1),0.65,0.65,0.25,0.2,pale)
+
+func han_chimney(n: Node3D,p: Vector3) -> void:
+	w.cylinder(n,p+Vector3(0,0.9,0),0.32,1.8,stone)
+	w.cylinder(n,p+Vector3(0,2.05,0),0.42,0.5,lead,0.05)
+
+func han_fountain(n: Node3D,pos: Vector3,turn: float) -> void:
+	# A large marble wall fountain (çeşme) in the gate passage: pointed niche,
+	# carved tablet, spout and stone trough under a small eave.
+	var f := Node3D.new()
+	n.add_child(f)
+	f.position=pos
+	f.rotation.y=turn
+	var marble: Material=w.solid(Color("ebe5d8"),0.35)
+	var vein: Material=w.solid(Color("d6cdbb"),0.4)
+	w.box(f,Vector3(0,2.6,0.2),Vector3(4.6,5.2,0.4),marble,true)
+	w.box(f,Vector3(0,2.0,0.36),Vector3(2.4,2.8,0.1),vein)
+	arch(f,Vector3(0,3.4,0.42),1.2,1.1,0.22,0.16,marble)
+	for sgn in [-1,1]:
+		w.cylinder(f,Vector3(sgn*1.75,2.2,0.5),0.16,4.0,marble)
+		w.box(f,Vector3(sgn*1.75,0.25,0.5),Vector3(0.45,0.5,0.45),marble)
+		w.box(f,Vector3(sgn*1.75,4.25,0.5),Vector3(0.45,0.3,0.45),marble)
+		for k in range(3):
+			w.box(f,Vector3(sgn*1.05,1.0+k*0.9,0.42),Vector3(0.36,0.36,0.05),vein)
+	w.box(f,Vector3(0,4.75,0.4),Vector3(3.2,0.6,0.12),w.solid(Color("2b4a3f")))
+	var verse: Label3D=w.text3d(f,"HAYRAT ÇEŞME · 1561",Vector3(0,4.75,0.48),46,Color("e9d9a6"))
+	verse.double_sided=false
+	var eave: MeshInstance3D=w.box(f,Vector3(0,5.35,0.7),Vector3(5.2,0.16,1.2),lead)
+	eave.rotation.x=0.18
+	w.box(f,Vector3(0,5.2,0.35),Vector3(5.0,0.25,0.5),marble)
+	w.cylinder(f,Vector3(0,1.55,0.62),0.07,0.4,w.solid(Color("b08d57"),0.3,0.8)).rotation.x=PI/2
+	w.box(f,Vector3(0,1.05,0.84),Vector3(0.05,0.95,0.05),w.solid(Color("9fd3e6"),0.05))
+	w.box(f,Vector3(0,0.3,0.95),Vector3(2.6,0.6,0.9),marble,true)
+	w.box(f,Vector3(0,0.55,0.95),Vector3(2.3,0.06,0.65),w.solid(Color("5fa8c4"),0.05))
+	for sgn in [-1,1]:
+		w.box(f,Vector3(sgn*2.0,0.25,0.95),Vector3(0.8,0.5,0.6),marble,true)
 
 func synagogue() -> void:
 	var n := root("sinagog",Vector3(-210,0,0))
