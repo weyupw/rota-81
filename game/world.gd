@@ -723,6 +723,9 @@ func building(pos: Vector3, width: float, depth: float, floors: int, variant: in
 	var colors := [Color("bfb6a1"),Color("d2b47a"),Color("e2d6bd"),Color("d6aea0"),Color("a9bfc8"),Color("e8e4da"),Color("c79a6b"),Color("a89c8e")]
 	var plaster := plaster_surface(colors[(variant*3+floors)%colors.size()])
 	var apartment: bool=floors>=4 and shop_name.is_empty()
+	if floors<=3 and shop_name.is_empty():
+		edirne_house(root,width,depth,floors,variant,plaster)
+		return
 	box(root,Vector3(0,height/2,0),Vector3(width,height,depth),plaster,true)
 	box(root,Vector3(0,-2.0,0),Vector3(width,4.0,depth),mats.brick) # Plinth for sloping streets.
 	box(root,Vector3(0,0.45,depth/2+0.03),Vector3(width,0.9,0.14),mats.brick)
@@ -802,6 +805,48 @@ func building(pos: Vector3, width: float, depth: float, floors: int, variant: in
 					box(root,Vector3(side*width*0.24+(item-2)*0.65,0.84+shelf*0.55,depth/2+0.47),Vector3(0.28,0.3,0.1),solid([Color("ba9c69"),Color("9b6250"),Color("6d876f")][(item+variant+shelf)%3]))
 		box(root,Vector3(0,3.43,depth/2+0.33),Vector3(width,0.68,0.22),solid(Color("243e38")))
 		text3d(root,shop_name,Vector3(0,3.43,depth/2+0.48),66,Color("e7d9b5"))
+
+const HOUSE_MODELS := {
+	1: [["house_tek",12.0,12.0]],
+	2: [["house_cumba",12.0,12.0],["house_cikma",12.0,12.0],["house_konak",16.0,12.0]],
+	3: [["house_cumba3",16.0,12.0],["house_konak3",12.0,12.0]],
+}
+
+func edirne_house(root: Node3D, width: float, depth: float, floors: int, variant: int, plaster: Material) -> void:
+	# A Blender-made Edirne house (tools/make_models.py): cumba, çıkma or stone-based konak.
+	# The model closest in width is stretched to the lot; walls take the house's own colour.
+	var options: Array=HOUSE_MODELS[floors]
+	var pick: Array=options[variant%options.size()]
+	for o in options:
+		if absf(o[1]-width)<absf(pick[1]-width)-3.0: pick=o
+	var mi := model(root,pick[0],Vector3.ZERO,Vector3(width/pick[1],1.0,depth/pick[2]))
+	var mesh: Mesh=mi.mesh
+	for i in mesh.get_surface_count():
+		var mat_name: String=mesh.surface_get_material(i).resource_name
+		var swap: Material=null
+		match mat_name:
+			"Plaster": swap=plaster
+			"Roof": swap=mats.roof
+			"Stone": swap=stone_trim()
+			"Wood": swap=mats.wood
+			"Brick": swap=mats.brick
+		if swap!=null: mi.set_surface_override_material(i,swap)
+	# One box for collision, the house's walls.
+	var height: float=0.55+floors*3.1
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var primitive := BoxShape3D.new()
+	primitive.size=Vector3(width,height,depth)
+	shape.shape=primitive
+	body.add_child(shape)
+	root.add_child(body)
+	body.position=Vector3(0,height/2,0)
+
+func stone_trim() -> Material:
+	if material_cache.has("house-stone"): return material_cache["house-stone"]
+	var m := surface("sandstone_blocks_08",Color(0.82,0.76,0.66),0.5)
+	material_cache["house-stone"]=m
+	return m
 
 func build_district() -> void:
 	var names := ["ROTA KAHVESİ","TRAKYA FIRINI","LEZZET DURAĞI","SAHAF","GEZGİN ATÖLYESİ"]

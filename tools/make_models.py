@@ -236,8 +236,202 @@ def cypress():
     save("cypress")
 
 
+class House:
+    """Collects geometry per material and emits one mesh per material.
+    Blender axes: x along the street, -y is the street front, z up."""
+
+    MATS = {
+        "Plaster": ((0.85, 0.80, 0.70), 0.9),
+        "Wood": ((0.30, 0.19, 0.11), 0.7),
+        "Trim": ((0.88, 0.86, 0.80), 0.8),
+        "Glass": ((0.10, 0.16, 0.20), 0.15),
+        "Stone": ((0.62, 0.56, 0.46), 0.9),
+        "Roof": ((0.55, 0.27, 0.18), 0.8),
+        "Iron": ((0.12, 0.13, 0.14), 0.5),
+        "Brick": ((0.45, 0.22, 0.15), 0.9),
+    }
+
+    def __init__(self):
+        self.parts = {k: ([], []) for k in self.MATS}
+
+    def poly(self, mat, verts, faces):
+        v, f = self.parts[mat]
+        base = len(v)
+        v.extend(Vector(p) for p in verts)
+        f.extend(tuple(i + base for i in q) for q in faces)
+
+    def box(self, mat, cx, cy, cz, sx, sy, sz, rot=None):
+        corners = [Vector((x * sx / 2, y * sy / 2, z * sz / 2)) for z in (-1, 1) for y in (-1, 1) for x in (-1, 1)]
+        if rot is not None:
+            corners = [rot @ c for c in corners]
+        verts = [c + Vector((cx, cy, cz)) for c in corners]
+        faces = [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)]
+        self.poly(mat, verts, faces)
+
+    def hip_roof(self, x0, x1, y0, y1, z, rise, thick=0.16):
+        # Hipped clay roof up to a ridge along the longer side, wooden soffit and
+        # fascia under the wide eaves.
+        w, d = x1 - x0, y1 - y0
+        inset = min(w, d) / 2
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        if w >= d:
+            r0, r1 = Vector((x0 + inset, cy, z + rise)), Vector((x1 - inset, cy, z + rise))
+        else:
+            r0, r1 = Vector((cx, y0 + inset, z + rise)), Vector((cx, y1 - inset, z + rise))
+        a, b, c, e = Vector((x0, y0, z)), Vector((x1, y0, z)), Vector((x1, y1, z)), Vector((x0, y1, z))
+        up = Vector((0, 0, thick))
+        if w >= d:
+            slopes = [(a, b, r1, r0), (b, c, r1), (c, e, r0, r1), (e, a, r0)]
+        else:
+            slopes = [(a, b, r0), (b, c, r1, r0), (c, e, r1), (e, a, r0, r1)]
+        for s in slopes:
+            self.poly("Roof", [p + up for p in s], [tuple(range(len(s)))])
+        self.poly("Wood", [a, e, c, b], [(0, 1, 2, 3)])
+        for p, q in ((a, b), (b, c), (c, e), (e, a)):
+            self.poly("Wood", [p, q, q + up, p + up], [(0, 1, 2, 3)])
+        # Ridge and hip caps.
+        self.box("Roof", (r0.x + r1.x) / 2, (r0.y + r1.y) / 2, r0.z + thick + 0.05, max(abs(r1.x - r0.x), 0.2) + 0.1, max(abs(r1.y - r0.y), 0.2) + 0.1, 0.12)
+
+    def plate(self, mat, x, y, z, u, v, o, facing):
+        # A slab of width u, height v, thickness o on a wall facing +-x or +-y.
+        if abs(facing.x) > 0.5:
+            self.box(mat, x, y, z, o, u, v)
+        else:
+            self.box(mat, x, y, z, u, o, v)
+
+    def window(self, x, y, z, w, h, facing, shutters=False, grille=False):
+        out = facing
+        side = Vector((-out.y, out.x, 0))
+        def p(mat, du, dv, do, su, sv, so):
+            c = Vector((x, y, z)) + side * du + Vector((0, 0, dv)) + out * do
+            self.plate(mat, c.x, c.y, c.z, su, sv, so, out)
+        p("Glass", 0, 0, 0.02, w, h, 0.04)
+        p("Trim", 0, h / 2 + 0.06, 0.06, w + 0.24, 0.12, 0.1)
+        p("Trim", 0, -h / 2 - 0.07, 0.1, w + 0.34, 0.1, 0.2)
+        for du in (-w / 2 - 0.06, w / 2 + 0.06):
+            p("Trim", du, 0, 0.06, 0.12, h + 0.1, 0.1)
+        p("Wood", 0, 0, 0.06, 0.05, h, 0.04)
+        p("Wood", 0, h * 0.2, 0.06, w, 0.05, 0.04)
+        if shutters:
+            for du in (-w * 0.8, w * 0.8):
+                p("Wood", du, 0, 0.08, w * 0.52, h, 0.04)
+                for k in range(5):
+                    p("Wood", du, -h / 2 + (k + 0.5) * h / 5, 0.11, w * 0.46, 0.03, 0.02)
+        if grille:
+            for k in range(5):
+                p("Iron", -w / 2 + (k + 0.5) * w / 5, 0, 0.12, 0.025, h, 0.025)
+
+    def door(self, x, y, w=1.3, h=2.35):
+        self.box("Wood", x, y - 0.03, h / 2 + 0.55, w, 0.1, h)
+        self.box("Trim", x, y - 0.07, h + 0.65, w + 0.34, 0.14, 0.2)
+        for u in (-w / 2 - 0.09, w / 2 + 0.09):
+            self.box("Trim", x + u, y - 0.07, h / 2 + 0.55, 0.16, 0.14, h)
+        self.box("Wood", x, y - 0.1, h / 2 + 0.55, 0.04, 0.04, h - 0.1)
+        self.box("Iron", x + 0.18, y - 0.13, h * 0.45 + 0.55, 0.06, 0.06, 0.06)
+        for k, (dw, dz) in enumerate(((0.9, 0.09), (0.6, 0.28), (0.3, 0.46))):
+            self.box("Stone", x, y - dw / 2 - 0.02, dz, w + 0.6, dw, 0.18)
+
+    def emit(self, name):
+        for mat_name, (v, f) in self.parts.items():
+            if v:
+                color, rough = self.MATS[mat_name]
+                add(mat_name, v, f, material(mat_name, color, rough), 10)
+        save(name)
+
+
+def edirne_house(name, w, d, floors, style):
+    """Traditional Edirne house. style: 'cumba' closed bay window on the upper
+    floors, 'cikma' whole upper floor overhangs on timber brackets, 'konak'
+    stone ground floor with an exposed timber-framed upper storey and a bay."""
+    h = House()
+    g = 3.1
+    plinth = 0.55
+    y0 = -d / 2
+    top = plinth + g * floors
+    over = 0.8 if style == "cikma" and floors >= 2 else 0.0
+    h.box("Stone", 0, 0, plinth / 2 - 0.5, w + 0.12, d + 0.12, plinth + 1.0)
+    h.box("Stone" if style == "konak" else "Plaster", 0, 0, plinth + g / 2, w, d, g)
+    for f in range(1, floors):
+        z = plinth + g * f + g / 2
+        h.box("Plaster", 0, -over / 2, z, w, d + over, g)
+        h.box("Wood", 0, y0 - over - 0.03, plinth + g * f + 0.08, w + 0.08, 0.14, 0.24)
+        if style == "konak":
+            # Hımış: exposed timber posts and braces on the upper front.
+            n = int(w / 1.6)
+            for k in range(n + 1):
+                h.box("Wood", -w / 2 + k * w / n, y0 - 0.04, z, 0.13, 0.08, g)
+            for k in range(n):
+                xa = -w / 2 + (k + 0.5) * w / n
+                rot = Matrix.Rotation(math.radians(30 if k % 2 else -30), 3, 'Y')
+                h.box("Wood", xa, y0 - 0.05, z - 0.55, 0.1, 0.07, 1.6, rot)
+    if over:
+        n = int(w / 1.8)
+        for k in range(n + 1):
+            x = -w / 2 + 0.3 + k * (w - 0.6) / n
+            rot = Matrix.Rotation(math.radians(-42), 3, 'X')
+            h.box("Wood", x, y0 - over / 2, plinth + g - 0.42, 0.15, 0.15, 1.15, rot)
+    bay_w = 0.0
+    if style in ("cumba", "konak") and floors >= 2:
+        bay_w = min(w * 0.42, 4.6)
+        for f in range(1, floors):
+            z = plinth + g * f + g / 2
+            h.box("Plaster", 0, y0 - 0.5, z, bay_w, 1.0, g - 0.1)
+            h.box("Wood", 0, y0 - 0.5, plinth + g * f + 0.06, bay_w + 0.24, 1.14, 0.16)
+            h.box("Wood", 0, y0 - 0.5, plinth + g * (f + 1) - 0.12, bay_w + 0.3, 1.2, 0.14)
+            for k in range(3):
+                h.window(-bay_w / 2 + (k + 0.5) * bay_w / 3, y0 - 1.0, z + 0.15, bay_w / 3 - 0.4, 1.55, Vector((0, -1, 0)))
+            for sx in (-1, 1):
+                h.window(sx * bay_w / 2, y0 - 0.5, z + 0.15, 0.45, 1.45, Vector((sx, 0, 0)))
+            for sx in (-0.36, 0.36):
+                rot = Matrix.Rotation(math.radians(-40), 3, 'X')
+                h.box("Wood", sx * bay_w, y0 - 0.45, plinth + g * f - 0.4, 0.15, 0.15, 1.1, rot)
+    door_x = -w * 0.3 if style != "cikma" else 0.0
+    h.door(door_x, y0)
+    n = max(2, int(w / 2.4))
+    for k in range(n):
+        x = -w / 2 + (k + 0.5) * w / n
+        if abs(x - door_x) < 1.4:
+            continue
+        h.window(x, y0, plinth + 1.65, 0.95, 1.4, Vector((0, -1, 0)), shutters=True, grille=True)
+    for f in range(1, floors):
+        z = plinth + g * f + g / 2 + 0.15
+        m = max(2, int(w / 2.1))
+        for k in range(m):
+            x = -w / 2 + (k + 0.5) * w / m
+            if bay_w and abs(x) < bay_w / 2 + 0.45:
+                continue
+            h.window(x, y0 - over, z, 0.85, 1.65, Vector((0, -1, 0)), shutters=(style == "cikma"))
+    for f in range(floors):
+        z = plinth + g * f + g / 2 + 0.15
+        sy0 = y0 - (over if f else 0)
+        m = max(1, int(d / 3.4))
+        for k in range(m):
+            yy = sy0 + 0.6 + (k + 0.5) * (d / 2 - sy0 - 1.2) / m
+            for sx in (-1, 1):
+                h.window(sx * w / 2, yy, z, 0.8, 1.35, Vector((sx, 0, 0)))
+        m = max(1, int(w / 3.0))
+        for k in range(m):
+            h.window(-w / 2 + (k + 0.5) * w / m, d / 2, z, 0.8, 1.35, Vector((0, 1, 0)))
+    for sx in (-1, 1):
+        h.box("Trim", sx * (w / 2 + 0.03), y0 + 0.1, plinth + g / 2, 0.2, 0.2, g)
+        h.box("Trim", sx * (w / 2 + 0.03), d / 2 - 0.1, plinth + g * floors / 2, 0.2, 0.2, g * floors)
+    h.box("Trim", 0, -over / 2, top - 0.1, w + 0.3, d + over + 0.3, 0.2)
+    eave = 1.0
+    h.hip_roof(-w / 2 - eave, w / 2 + eave, y0 - over - eave - (0.5 if bay_w else 0), d / 2 + eave, top, min(w, d) * 0.27)
+    h.box("Brick", w * 0.22, d * 0.12, top + 1.7, 0.6, 0.6, 2.6)
+    h.box("Trim", w * 0.22, d * 0.12, top + 3.05, 0.8, 0.8, 0.12)
+    h.emit(name)
+
+
+
 tree("tree_a", 4, 6.4, 2.3, (0.10, 0.155, 0.022))
 tree("tree_b", 11, 7.4, 2.0, (0.13, 0.165, 0.025))
 column()
 fountain()
 cypress()
+edirne_house("house_tek", 12.0, 12.0, 1, "cikma")
+edirne_house("house_cumba", 12.0, 12.0, 2, "cumba")
+edirne_house("house_cikma", 12.0, 12.0, 2, "cikma")
+edirne_house("house_konak", 16.0, 12.0, 2, "konak")
+edirne_house("house_cumba3", 16.0, 12.0, 3, "cumba")
+edirne_house("house_konak3", 12.0, 12.0, 3, "konak")

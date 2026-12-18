@@ -80,7 +80,11 @@ Ses dosyaları lisans belirsizliği nedeniyle depoda yoktur; onlar olmadan rehbe
 
 ## Bu sürüm
 
-### 17 Aralık: ışık ve pus
+### 18 Aralık: Blender'da Edirne evleri
+
+Mahallelerdeki 1-3 katlı kutu evlerin yerini `tools/make_models.py` ile Blender'da üretilen altı geleneksel ev aldı: tek katlı ev, cumbalı ev, üst katı ahşap eli böğründelerle sokağa taşan çıkmalı ev, taş zeminli ve hımış (açık ahşap iskeletli) konak ve bunların üç katlı halleri. Hepsinde kırma kiremit çatı, geniş ahşap saçak, kepenkli ve demir parmaklıklı zemin kat pencereleri, taş basamaklı kapı ve dört cephede pencere var. Duvarlar evin kendi cephe rengini, çatı ve taş oyunun gerçek dokularını kullanır. 4 kat ve üstü apartmanlar ile dükkânlar değişmedi.
+
+## 17 Aralık: ışık ve pus
 
 Yüksek grafik modunda ışık duvarlardan ve sokaklardan seker (SDFGI), köşelerde temas gölgesi (SSAO) ve yakın yüzeylerden renkli yansıma (SSIL) oluşur. Hafif hacimsel pus güneş ışınlarını ve uzaklık hissini verir; AgX renk tepkisi ile güneş gölgeleri yumuşatıldı ve 240 m'ye uzatıldı. Menüdeki "Gerçekçi ışık ve pus" düğmesi ağır etkileri kapatır; seçim kayda yazılır. Görüntü alırken ölçülen kare hızı açıkken yaklaşık %15-20 daha düşüktü (ölçüm sırasında başka bir oyun kopyası açıktı).
 
